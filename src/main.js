@@ -177,6 +177,34 @@ function makeCar(paint=0x9d2026){
  const cabinGeo=new THREE.ExtrudeGeometry(cabinShape,{depth:1.82,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.045,bevelThickness:.045,curveSegments:8});
  const cabinMesh=add(cabinGeo,body,0,0,-.88);cabinMesh.material=body;
  add(new RoundedBoxGeometry(1.43,.045,1.5,3,.025),glass,0,1.57,-.02);
+ // Individually modeled front and rear glass, with rake matching a fastback coupe.
+ const windMat=new THREE.MeshPhysicalMaterial({color:0x071722,roughness:.075,metalness:.28,clearcoat:1,transparent:true,opacity:.94,side:THREE.DoubleSide});
+ const pane=(a,b,c,d)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([...a,...b,...c,...d],3));g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();return add(g,windMat,0,0,0);};
+ pane([-.69,1.13,-.72],[.69,1.13,-.72],[.55,1.62,-.28],[-.55,1.62,-.28]);
+ pane([-.55,1.62,.72],[.55,1.62,.72],[.69,1.12,1.0],[-.69,1.12,1.0]);
+ // Subtle roof panel, window seals and body-coloured pillars.
+ add(new RoundedBoxGeometry(1.12,.035,.92,4,.018),carbon,0,1.735,.12);
+ for(const side of [-1,1]){
+  const pillar=add(new RoundedBoxGeometry(.055,.58,.075,3,.02),carbon,side*.68,1.38,-.43);
+  pillar.rotation.x=-.18;
+  const rearPillar=add(new RoundedBoxGeometry(.06,.54,.08,3,.02),body,side*.66,1.37,.52);
+  rearPillar.rotation.x=.24;
+  // Door shut lines and lower sculpted side skirts.
+  add(new RoundedBoxGeometry(.018,.38,1.12,2,.008),carbon,side*.985,.78,.04);
+  add(new RoundedBoxGeometry(.13,.18,2.55,3,.045),body,side*.96,.49,.02);
+  for(let slat=0;slat<4;slat++)add(new RoundedBoxGeometry(.035,.035,.42,2,.01),chrome,side*1.015,.72,-.18+slat*.12);
+ }
+ // Front and rear wheel-arch lips follow the tire radius.
+ for(const side of [-1,1])for(const z of [-1.38,1.38]){
+  const arch=new THREE.Mesh(new THREE.TorusGeometry(.51,.075,8,28,Math.PI),body);
+  arch.rotation.set(0,Math.PI/2,0);arch.position.set(side*1.015,.48,z);arch.castShadow=true;car.add(arch);
+ }
+ // Rear glass deck, exhaust tips and diffuser fins.
+ add(new RoundedBoxGeometry(1.48,.08,.68,4,.035),body,0,1.02,1.22);
+ for(const x of [-.68,.68]){
+  const tip=new THREE.Mesh(new THREE.CylinderGeometry(.105,.12,.22,16),chrome);tip.rotation.z=Math.PI/2;tip.position.set(x,.51,2.12);car.add(tip);
+ }
+ for(let fin=-2;fin<=2;fin++)add(new RoundedBoxGeometry(.055,.18,.3,2,.02),chrome,fin*.28,.43,2.02);
  // Glass side panels and windshield / rear glass as glossy sloped inserts.
  for(const side of [-1,1]){
   const sideGlass=add(new THREE.BufferGeometry(),glass,side*.775,1.37,.02);
@@ -209,7 +237,18 @@ function makeCar(paint=0x9d2026){
   const hub=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.34,16),carbon);hub.rotation.z=Math.PI/2;pivot.add(hub);
   for(let j=0;j<10;j++){const spoke=new THREE.Mesh(new THREE.BoxGeometry(.035,.035,.28),chrome);spoke.position.set(0,Math.cos(j*Math.PI/5)*.17,Math.sin(j*Math.PI/5)*.17);spoke.rotation.x=j*Math.PI/5;pivot.add(spoke);}
   const brake=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.025,24),material(0x59636b,.45,.6));brake.rotation.z=Math.PI/2;brake.position.x=x*.17;pivot.add(brake);
+  const caliper=new THREE.Mesh(new THREE.BoxGeometry(.12,.22,.1),material(0xb52c36,.4,.35));caliper.position.set(x*.19,.14,.16);pivot.add(caliper);
+  const hubRing=new THREE.Mesh(new THREE.TorusGeometry(.235,.018,6,24),chrome);hubRing.rotation.y=Math.PI/2;hubRing.position.x=x*.18;pivot.add(hubRing);
   car.add(pivot);wheels.push({pivot,z,restY:.48,phase:Math.random()*6});
+ }
+ // Separate projector lenses and LED signatures make the front fascia read at night.
+ for(const x of [-.68,.68]){
+  const projector=new THREE.Mesh(new THREE.SphereGeometry(.095,16,12),new THREE.MeshBasicMaterial({color:0xf4fbff}));
+  projector.position.set(x,.9,-2.17);car.add(projector);
+  const led=new THREE.Mesh(new THREE.BoxGeometry(.42,.025,.035),new THREE.MeshBasicMaterial({color:0x9feaff}));
+  led.position.set(x,.79,-2.17);car.add(led);
+  const tailbar=new THREE.Mesh(new THREE.BoxGeometry(.58,.035,.045),new THREE.MeshBasicMaterial({color:0xff1838}));
+  tailbar.position.set(x,.94,2.17);car.add(tailbar);
  }
  for(const x of [-.68,.68]){
   const beam=new THREE.SpotLight(0xe8f4ff,36,58,.32,.55,1.25);beam.position.set(x,.83,-2.05);beam.target.position.set(x,.1,-28);car.add(beam,beam.target);
