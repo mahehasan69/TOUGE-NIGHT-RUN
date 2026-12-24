@@ -23,3 +23,5 @@ body:has(.studio-panel:not(.hidden)) canvas{cursor:grab}body:has(.studio-panel:n
 .top-right{color:#b8c7d8}.live-dot{background:#42dfff;box-shadow:0 0 12px #42dfff}
 .brand-mark{border-color:#42dfff88;color:#42dfff}.eyebrow{color:#42dfff}.mode.active{border-color:#42dfffaa;background:#101e2ddd}.mode>b,.mode em{color:#42dfff}.start-btn{background:linear-gradient(100deg,#bfff58,#42dfff);color:#07111a}
 .drift-tag{color:#ff5ba8;text-shadow:0 0 18px #ff5ba8}
+
+.race-status{margin-top:8px;color:#42dfff;font:11px 'DM Mono';letter-spacing:2px;text-shadow:0 0 12px #42dfff}.hud-center:has(#raceStatus:empty) .race-status{display:none}
