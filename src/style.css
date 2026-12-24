@@ -16,3 +16,10 @@
 .studio-icon{width:36px;height:36px;padding:0}.studio-actions{position:absolute;top:24px;right:30px;display:flex;gap:8px}.studio-actions .studio-save{background:var(--acid);border-color:var(--acid);color:#10150c;font-weight:700}.studio-help{position:absolute;left:30px;bottom:28px;color:#c0c7c5;font-size:9px;line-height:2.1;letter-spacing:1.2px;text-shadow:0 1px 8px #000}.studio-adjust{position:absolute;right:30px;bottom:28px;display:flex;align-items:center;gap:7px;color:#d5dcd7;font-size:9px;letter-spacing:1px}.studio-adjust span{margin-right:5px;color:#a8b0ad}.studio-adjust b{min-width:34px;text-align:center;color:var(--acid)}.studio-adjust button{padding:9px 11px}.studio-panel.minimal .studio-help,.studio-panel.minimal .studio-adjust,.studio-panel.minimal .studio-icon{display:none}
 body:has(.studio-panel:not(.hidden)) canvas{cursor:grab}body:has(.studio-panel:not(.hidden)) canvas:active{cursor:grabbing}
 @media(max-width:700px){.studio-panel{padding:16px}.studio-head{top:16px;left:16px}.studio-head strong{font-size:21px}.studio-actions{top:16px;right:16px;gap:5px}.studio-actions button{padding:9px 8px;font-size:8px}.studio-help{left:16px;bottom:86px;font-size:8px}.studio-adjust{left:16px;right:16px;bottom:18px;gap:5px;justify-content:space-between}.studio-adjust span{display:none}.studio-adjust button{padding:9px 8px;font-size:8px}}
+
+/* Minato after-dark atmosphere */
+#vignette:after{content:"";position:absolute;inset:-18%;pointer-events:none;opacity:.13;background-image:repeating-linear-gradient(104deg,transparent 0 22px,rgba(173,218,255,.72) 23px,transparent 24px 47px);background-size:100% 100%;animation:city-rain .48s linear infinite}
+@keyframes city-rain{from{transform:translate3d(-1%, -3%,0)}to{transform:translate3d(1%, 3%,0)}}
+.top-right{color:#b8c7d8}.live-dot{background:#42dfff;box-shadow:0 0 12px #42dfff}
+.brand-mark{border-color:#42dfff88;color:#42dfff}.eyebrow{color:#42dfff}.mode.active{border-color:#42dfffaa;background:#101e2ddd}.mode>b,.mode em{color:#42dfff}.start-btn{background:linear-gradient(100deg,#bfff58,#42dfff);color:#07111a}
+.drift-tag{color:#ff5ba8;text-shadow:0 0 18px #ff5ba8}
