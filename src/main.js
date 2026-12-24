@@ -402,6 +402,14 @@ function makeGallardo(paint=0xd84b18){
  add(new RoundedBoxGeometry(.035,.025,.32,2,.01),carbon,0,1.61,.36,0,0,.16);
  const badgeMat=new THREE.MeshStandardMaterial({color:0xd8d8d2,metalness:.8,roughness:.25});
  add(new THREE.CircleGeometry(.055,16),badgeMat,0,.9,-1.94,-Math.PI/2);
+ // Functional dual projector headlights: the spotlights illuminate the road and nearby scenery.
+ for(const x of [-.68,.68]){
+  const projector=new THREE.Mesh(new THREE.CircleGeometry(.105,20),new THREE.MeshBasicMaterial({color:0xeaf8ff}));
+  projector.position.set(x,.82,-2.18);projector.rotation.y=x<0?-.12:.12;g.add(projector);
+  const lamp=new THREE.SpotLight(0xe7f5ff,78,82,.31,.72,1.35);
+  lamp.position.set(x,.82,-2.08);
+  const aim=new THREE.Object3D();aim.position.set(x,.12,-34);g.add(aim);lamp.target=aim;g.add(lamp);
+ }
  g.userData.body=g;return g;
 }
 const car=makeGallardo(0xd94b18);scene.add(car);
