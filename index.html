@@ -31,10 +31,16 @@
   </section>
   <div id="pause" class="pause hidden"><div class="pause-card">
     <div class="eyebrow">TOUGE / NIGHT RUN</div><h2>PAUSED</h2><p>Take a breath. The mountain isn't going anywhere.</p>
-    <button id="resumeBtn" class="start-btn">RESUME DRIVE →</button><button id="restartBtn" class="secondary-btn">RESTART SESSION</button><button id="exitBtn" class="secondary-btn">BACK TO PIT LANE</button>
+    <button id="resumeBtn" class="start-btn">RESUME DRIVE →</button><button id="studioBtn" class="secondary-btn">OPEN PHOTO STUDIO</button><button id="restartBtn" class="secondary-btn">RESTART SESSION</button><button id="exitBtn" class="secondary-btn">BACK TO PIT LANE</button>
   </div></div>
   <div class="controls-hint">WASD DRIVE <span>·</span> SPACE HANDBRAKE <span>·</span> C CAMERA <span>·</span> ESC MENU</div>
   <div class="mobile-controls"><div class="steer"><button data-control="left">◀</button><button data-control="right">▶</button></div><div class="pedals"><button data-control="brake" class="brake">BRAKE</button><button data-control="gas" class="gas">GAS</button></div><button data-control="handbrake" class="handbrake">DRIFT</button></div>
+  <section id="studio" class="studio-panel hidden">
+    <div class="studio-head"><div><span class="studio-kicker">TOUGE / STUDIO</span><strong>PIT LANE</strong></div><button id="hideStudioControls" class="studio-icon">H</button></div>
+    <div class="studio-actions"><button id="saveShot" class="studio-save">↓ &nbsp; SAVE PNG</button><button id="studioExit" class="studio-exit">ESC &nbsp; EXIT</button></div>
+    <div class="studio-help">DRAG / ORBIT &nbsp; SCROLL / ZOOM<br> B / LENS &nbsp; + − / EXPOSURE &nbsp; R / RESET &nbsp; H / HIDE</div>
+    <div class="studio-adjust"><span>EXPOSURE</span><button id="exposureDown">−</button><b id="exposureValue">1.15</b><button id="exposureUp">+</button><button id="lensToggle">LENS</button><button id="resetStudio">RESET</button></div>
+  </section>
   <div class="toast" id="toast"></div>
   <script type="module" src="/src/main.js"></script>
 </body></html>
