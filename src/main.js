@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import './style.css';
 
 // First playable TOUGE prototype. Arcade handling now; replace with a
@@ -10,13 +14,18 @@ scene.background = new THREE.Color(0x080d1b);
 scene.fog = new THREE.FogExp2(0x10101f, 0.0105);
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .1, 700);
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance', preserveDrawingBuffer:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 mount.appendChild(renderer.domElement);
+const composer=new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+const bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.58,.62,.78);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
 scene.add(new THREE.HemisphereLight(0x7386b8, 0x11101c, .82));
 scene.add(new THREE.AmbientLight(0x263050,.42));
 const moon = new THREE.DirectionalLight(0x9eb8ff, 1.05);
@@ -103,7 +112,23 @@ for(let i=0;i<48;i++){
 windowInstances.count=wi;balconyInstances.count=bi;pilasterInstances.count=pi;acInstances.count=ai;signInstances.count=si;
 scene.add(windowInstances,balconyInstances,pilasterInstances,acInstances,signInstances);
 
-for(let i=0;i<24;i++){const h=25+Math.random()*48,w=10+Math.random()*13,tower=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),buildingMats[i%4]);tower.position.set((Math.random()-.5)*170,h/2-1,-i*18-35);scene.add(tower);}
+// Distant layered skyline: varied tower profiles, roof crowns and illuminated vertical cores.
+const skylineMats=[0x111a2a,0x182236,0x20263a,0x172b38].map(c=>material(c,.38,.48));
+const skylineGlow=[0x36dfff,0xff4f9e,0xe7b96e].map(c=>new THREE.MeshBasicMaterial({color:c}));
+for(let i=0;i<42;i++){
+ const side=i%2?1:-1,z=-18-(i/2)*18+(Math.random()-.5)*10;
+ const x=side*(54+Math.random()*78),w=9+Math.random()*15,d=10+Math.random()*17,h=28+Math.random()*82;
+ const tower=new THREE.Group();tower.position.set(x,-.6,z);
+ const shell=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),skylineMats[i%skylineMats.length]);shell.position.y=h/2;shell.castShadow=true;tower.add(shell);
+ const podium=new THREE.Mesh(new THREE.BoxGeometry(w*1.18,3,d*1.14),skylineMats[(i+1)%skylineMats.length]);podium.position.y=1.5;tower.add(podium);
+ const crown=new THREE.Mesh(new THREE.BoxGeometry(w*.72,2.2,d*.72),skylineMats[(i+2)%skylineMats.length]);crown.position.set(w*.08,h+1,0);tower.add(crown);
+ const spine=new THREE.Mesh(new THREE.BoxGeometry(.16,h*.72,.12),skylineGlow[i%3]);spine.position.set(-w*.32,h*.52,d/2+.07);tower.add(spine);
+ for(let floor=2;floor<h-3;floor+=4.2){
+  const strip=new THREE.Mesh(new THREE.BoxGeometry(w*.72,.055,.045),skylineGlow[(i+floor|0)%3]);strip.position.set(0,floor,d/2+.06);tower.add(strip);
+ }
+ const antenna=new THREE.Mesh(new THREE.CylinderGeometry(.045,.08,4+Math.random()*7,5),cityMetal);antenna.position.set(w*.2,h+4,0);tower.add(antenna);
+ scene.add(tower);
+}
 const poleMat=material(0x394258,.35,.65);
 for(let i=0;i<38;i++){const {p,side}=frame(i/39),sign=i%2?1:-1,x=p.x+side.x*8.2*sign,z=p.z+side.z*8.2*sign,pole=new THREE.Mesh(new THREE.CylinderGeometry(.045,.07,5.2,6),poleMat);pole.position.set(x,2.6,z);scene.add(pole);const glow=new THREE.PointLight(i%2?0x36cfff:0xff4da6,5,22,2);glow.position.set(x,4.8,z);scene.add(glow);}
 for(let i=0;i<18;i++){const {p,side}=frame(i/19),puddle=new THREE.Mesh(new THREE.CircleGeometry(1.6+Math.random()*2.8,20),new THREE.MeshBasicMaterial({color:i%2?0x15334c:0x321b39,transparent:true,opacity:.28,depthWrite:false}));puddle.rotation.x=-Math.PI/2;puddle.scale.set(1,.35,1);puddle.position.set(p.x+side.x*(Math.random()*5-2.5),p.y+.055,p.z);scene.add(puddle);}
@@ -220,7 +245,7 @@ function exitStudio(){state.studio=false;state.paused=false;studioPanel.classLis
 function resetStudio(){state.studioYaw=0;state.studioPitch=.28;state.studioDistance=10;state.studioFov=48;camera.fov=48;camera.updateProjectionMatrix();}
 function toggleStudioLens(){state.studioFov=state.studioFov===48?28:48;camera.fov=state.studioFov;camera.updateProjectionMatrix();}
 function changeExposure(amount){state.studioExposure=THREE.MathUtils.clamp(state.studioExposure+amount,.6,2.2);renderer.toneMappingExposure=state.studioExposure;document.querySelector('#exposureValue').textContent=state.studioExposure.toFixed(2);}
-function saveStudioShot(){renderer.render(scene,camera);const a=document.createElement('a');a.download='touge-studio-'+new Date().toISOString().replace(/[:.]/g,'-')+'.png';a.href=renderer.domElement.toDataURL('image/png');a.click();toast('PNG EXPORTED');}
+function saveStudioShot(){composer.render();const a=document.createElement('a');a.download='touge-studio-'+new Date().toISOString().replace(/[:.]/g,'-')+'.png';a.href=renderer.domElement.toDataURL('image/png');a.click();toast('PNG EXPORTED');}
 document.querySelector('#startBtn').onclick=start;document.querySelector('#menuBtn').onclick=()=>state.started?pauseToggle():intro.classList.remove('hidden');document.querySelector('#studioBtn').onclick=enterStudio;document.querySelector('#studioExit').onclick=exitStudio;document.querySelector('#saveShot').onclick=saveStudioShot;document.querySelector('#resetStudio').onclick=resetStudio;document.querySelector('#lensToggle').onclick=toggleStudioLens;document.querySelector('#exposureDown').onclick=()=>changeExposure(-.1);document.querySelector('#exposureUp').onclick=()=>changeExposure(.1);document.querySelector('#hideStudioControls').onclick=()=>studioPanel.classList.toggle('minimal');document.querySelector('#resumeBtn').onclick=pauseToggle;document.querySelector('#restartBtn').onclick=start;
 document.querySelector('#exitBtn').onclick=()=>{state.started=false;state.paused=true;pause.classList.add('hidden');hud.classList.add('hidden');intro.classList.remove('hidden');};
 const down=(...codes)=>codes.some(c=>keys[c]);
@@ -277,6 +302,6 @@ function update(dt){
 }
 const cameraOffsets=[new THREE.Vector3(0,5.6,12.8),new THREE.Vector3(0,2.8,6.8),new THREE.Vector3(0,10.5,18)];
 const clock=new THREE.Clock();
-renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.04);update(dt);if(state.studio){const cp=Math.cos(state.studioPitch),sp=Math.sin(state.studioPitch),sy=Math.sin(state.studioYaw),cy=Math.cos(state.studioYaw);const target=car.position.clone().add(new THREE.Vector3(0,1,0));const desired=target.clone().add(new THREE.Vector3(sy*cp*state.studioDistance,sp*state.studioDistance,cy*cp*state.studioDistance));camera.position.lerp(desired,.16);camera.lookAt(target);camera.fov=state.studioFov;camera.updateProjectionMatrix();}else{const offset=cameraOffsets[state.camera].clone().applyAxisAngle(new THREE.Vector3(0,1,0),state.yaw);camera.position.lerp(car.position.clone().add(offset),.12);const look=car.position.clone().add(new THREE.Vector3(0,1.1,0)).add(new THREE.Vector3(-Math.sin(state.yaw),0,-Math.cos(state.yaw)).multiplyScalar(5));camera.lookAt(look);}train.position.x=19+Math.sin(performance.now()*.00018)*1.4;dragon.position.y=31+Math.sin(performance.now()*.00055)*1.5;dragon.rotation.z=Math.sin(performance.now()*.0003)*.045;const rp=rain.geometry.attributes.position;for(let i=0;i<rainCount;i++){rp.array[i*3+1]-=.55;if(rp.array[i*3+1]<0)rp.array[i*3+1]=42;}rp.needsUpdate=true;renderer.render(scene,camera);});
+renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.04);update(dt);if(state.studio){const cp=Math.cos(state.studioPitch),sp=Math.sin(state.studioPitch),sy=Math.sin(state.studioYaw),cy=Math.cos(state.studioYaw);const target=car.position.clone().add(new THREE.Vector3(0,1,0));const desired=target.clone().add(new THREE.Vector3(sy*cp*state.studioDistance,sp*state.studioDistance,cy*cp*state.studioDistance));camera.position.lerp(desired,.16);camera.lookAt(target);camera.fov=state.studioFov;camera.updateProjectionMatrix();}else{const offset=cameraOffsets[state.camera].clone().applyAxisAngle(new THREE.Vector3(0,1,0),state.yaw);camera.position.lerp(car.position.clone().add(offset),.12);const look=car.position.clone().add(new THREE.Vector3(0,1.1,0)).add(new THREE.Vector3(-Math.sin(state.yaw),0,-Math.cos(state.yaw)).multiplyScalar(5));camera.lookAt(look);}train.position.x=19+Math.sin(performance.now()*.00018)*1.4;dragon.position.y=31+Math.sin(performance.now()*.00055)*1.5;dragon.rotation.z=Math.sin(performance.now()*.0003)*.045;const rp=rain.geometry.attributes.position;for(let i=0;i<rainCount;i++){rp.array[i*3+1]-=.55;if(rp.array[i*3+1]<0)rp.array[i*3+1]=42;}rp.needsUpdate=true;composer.render();});
 renderer.domElement.addEventListener('pointerdown',e=>{if(!state.studio)return;state.studioDragging=true;state.lastPointerX=e.clientX;state.lastPointerY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);});renderer.domElement.addEventListener('pointermove',e=>{if(!state.studio||!state.studioDragging)return;const dx=e.clientX-state.lastPointerX,dy=e.clientY-state.lastPointerY;state.lastPointerX=e.clientX;state.lastPointerY=e.clientY;state.studioYaw-=dx*.006;state.studioPitch=THREE.MathUtils.clamp(state.studioPitch+dy*.004,-.05,1.15);});renderer.domElement.addEventListener('pointerup',()=>state.studioDragging=false);renderer.domElement.addEventListener('pointercancel',()=>state.studioDragging=false);renderer.domElement.addEventListener('wheel',e=>{if(!state.studio)return;e.preventDefault();state.studioDistance=THREE.MathUtils.clamp(state.studioDistance+e.deltaY*.012,4,24);},{passive:false});
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.2));composer.setSize(innerWidth,innerHeight);bloomPass.setSize(innerWidth,innerHeight);});
