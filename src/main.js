@@ -426,7 +426,7 @@ raceCheckpoints.forEach((t,i)=>{
  const beam=new THREE.Mesh(new THREE.BoxGeometry(12.5,.2,.22),new THREE.MeshStandardMaterial({color:0x42dfff,emissive:0x159ac0,emissiveIntensity:1.8}));beam.position.y=3.8;gate.add(beam);
  gate.position.copy(p);gate.rotation.y=Math.atan2(-frame(t).tan.x,-frame(t).tan.z);scene.add(gate);checkpointObjects.push(gate);
 });
-const state={pos:track.getPointAt(.012),yaw:0,speed:0,velocity:new THREE.Vector3(),score:0,mode:'free',started:false,paused:true,elapsed:0,camera:0,drifting:false,slip:0,bodyBounce:0,raceCountdown:3,checkpoint:0,raceFinished:false,studio:false,studioYaw:0,studioPitch:.28,studioDistance:10,studioFov:48,studioExposure:1.15,studioDragging:false,lastPointerX:0,lastPointerY:0};
+const state={pos:track.getPointAt(.012),yaw:0,speed:0,velocity:new THREE.Vector3(),score:0,mode:'free',started:false,paused:true,elapsed:0,camera:0,drifting:false,slip:0,bodyBounce:0,bodyPitch:0,raceCountdown:3,checkpoint:0,raceFinished:false,studio:false,studioYaw:0,studioPitch:.28,studioDistance:10,studioFov:48,studioExposure:1.15,studioDragging:false,lastPointerX:0,lastPointerY:0};
 car.position.copy(state.pos);
 const keys={},touch={left:false,right:false,gas:false,brake:false,handbrake:false};
 addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape')pauseToggle();if(e.code==='KeyC'&&!state.studio)state.camera=(state.camera+1)%3;if(e.code==='KeyP'||e.code==='KeyI')state.studio?exitStudio():enterStudio();if(state.studio){if(e.code==='KeyB')toggleStudioLens();if(e.code==='KeyR')resetStudio();if(e.code==='Equal'||e.code==='NumpadAdd')changeExposure(.1);if(e.code==='Minus'||e.code==='NumpadSubtract')changeExposure(-.1);if(e.code==='KeyH')studioPanel.classList.toggle('minimal');}});
@@ -454,22 +454,28 @@ function update(dt){
  const steer=(right?1:0)-(left?1:0),speedAbs=Math.abs(state.speed),speedRatio=THREE.MathUtils.clamp(speedAbs/32,0,1);
  if(state.mode==='race'&&state.raceCountdown>0){state.raceCountdown=Math.max(0,state.raceCountdown-dt);state.speed=0;document.querySelector('#raceStatus').textContent=state.raceCountdown>0?String(Math.ceil(state.raceCountdown)):'GO!';}
  else {
-  const throttle=gas?27:0,braking=brake?42:0;
+  // Speed-sensitive engine, aerodynamic drag and service braking.
+  const maxSpeed=state.mode==='race'?52:58;
+  const throttle=gas?27*(1-Math.pow(Math.max(0,state.speed)/maxSpeed,1.35)):0;
+  const braking=brake?42:0;
   state.speed+=throttle*dt;state.speed-=braking*dt;
-  if(!gas&&!brake)state.speed*=Math.pow(.986,dt*60);
-  state.speed=THREE.MathUtils.clamp(state.speed,-8,state.mode==='race'?52:58);
-  // Bicycle-style yaw response plus a velocity vector: handbrake reduces rear grip
-  // and lets the car carry lateral momentum through the corner.
-  const movingSign=Math.sign(state.speed||1),yawResponse=(.18+speedRatio*1.25);
-  state.yaw-=steer*yawResponse*dt*movingSign*(hand?1.42:1);
+  state.speed-=Math.sign(state.speed)*(.018*state.speed*state.speed/Math.max(1,maxSpeed))*dt;
+  if(!gas&&!brake)state.speed*=Math.pow(.994,dt*60);
+  state.speed=THREE.MathUtils.clamp(state.speed,-8,maxSpeed);
+  // A simple tire-force model: steering authority falls with speed, lateral
+  // grip builds progressively, and the handbrake releases rear traction.
+  const movingSign=Math.sign(state.speed||1);
+  const steeringAuthority=THREE.MathUtils.lerp(1.15,.43,speedRatio);
+  state.yaw-=steer*steeringAuthority*dt*movingSign*(hand?1.55:1);
   const forward=new THREE.Vector3(-Math.sin(state.yaw),0,-Math.cos(state.yaw));
   const side=new THREE.Vector3(forward.z,0,-forward.x);
-  const grip=hand?.91:.84;
-  const targetVelocity=forward.clone().multiplyScalar(state.speed);
+  const longitudinal=state.velocity.dot(forward);
   const lateral=state.velocity.dot(side);
-  state.velocity.addScaledVector(side,-lateral*(1-grip)*dt*8);
-  state.velocity.lerp(targetVelocity,THREE.MathUtils.clamp((hand?.7:2.8)*dt,0,1));
-  if(hand&&speedAbs>8&&Math.abs(steer)>.05)state.velocity.addScaledVector(side,steer*speedAbs*.42*dt);
+  const lateralGrip=hand?1.35:5.8+speedRatio*2.2;
+  state.velocity.addScaledVector(side,-lateral*Math.min(1,lateralGrip*dt));
+  const targetLongitudinal=state.speed;
+  state.velocity.addScaledVector(forward,(targetLongitudinal-longitudinal)*Math.min(1,(gas?2.5:4.2)*dt));
+  if(hand&&speedAbs>8&&Math.abs(steer)>.05)state.velocity.addScaledVector(side,steer*speedAbs*.34*dt);
   state.pos.addScaledVector(state.velocity,dt);
   state.slip=THREE.MathUtils.damp(state.slip,Math.atan2(lateral,Math.max(2,speedAbs)),3.5,dt);
   state.drifting=speedAbs>10&&Math.abs(state.slip)>.13&&Math.abs(steer)>.08;
@@ -487,10 +493,18 @@ function update(dt){
  traffic.forEach(v=>{v.t+=v.speed*dt/length;if(v.t>.965)v.t=.045;const f=frame(v.t),p=f.p.clone().addScaledVector(f.side,v.lane);v.car.position.set(p.x,p.y+.03,p.z);v.car.rotation.y=Math.atan2(-f.tan.x,-f.tan.z);if(state.mode==='race'&&v.rival)v.t+=.009*dt;const gap=v.car.position.distanceTo(car.position);if(gap<2.6&&Math.abs(state.speed)>4){state.speed*=.91;state.velocity.multiplyScalar(.88);}});
  car.position.copy(state.pos);car.rotation.y=state.yaw-state.slip*.48;
  const cornerLoad=THREE.MathUtils.clamp(steer*speedRatio,-1,1);
- car.rotation.z=THREE.MathUtils.damp(car.rotation.z,-cornerLoad*.105-(state.drifting?steer*.055:0),4.2,dt);
- state.bodyBounce=THREE.MathUtils.damp(state.bodyBounce,Math.sin(state.elapsed*17)*.025+Math.abs(cornerLoad)*.035,5,dt);
+ car.rotation.z=THREE.MathUtils.damp(car.rotation.z,-cornerLoad*.085-(state.drifting?steer*.045:0),4.2,dt);
+ const targetPitch=(brake?.055:0)-(gas?.025:0)+Math.min(0,state.speed)*-.004;
+ state.bodyPitch=THREE.MathUtils.damp(state.bodyPitch,targetPitch,5.5,dt);
+ car.rotation.x=state.bodyPitch+Math.sin(state.elapsed*speedAbs*.13)*.004;
+ state.bodyBounce=THREE.MathUtils.damp(state.bodyBounce,Math.sin(state.elapsed*17)*.012+Math.abs(cornerLoad)*.018,5,dt);
  car.position.y+=state.bodyBounce;
- car.userData.wheels.forEach(w=>{w.pivot.rotation.y=w.z<0?steer*.34:0;w.pivot.position.y=w.restY+Math.sin(state.elapsed*speedAbs*.16+w.phase)*.018-Math.abs(cornerLoad)*.035;});
+ car.userData.wheels.forEach(w=>{
+  w.pivot.rotation.y=w.z<0?steer*.34:0;
+  w.pivot.rotation.x-=state.speed*dt/.43;
+  const suspensionLoad=(w.z<0?(brake?.045:gas?-.018:0):(gas?.035:brake?-.018:0));
+  w.pivot.position.y=w.restY+Math.sin(state.elapsed*speedAbs*.16+w.phase)*.012-Math.abs(cornerLoad)*.025+suspensionLoad;
+ });
  document.querySelector('#speed').textContent=String(Math.round(Math.abs(state.speed)*3.6)).padStart(3,'0');
  document.querySelector('#score').textContent=String(state.score).padStart(6,'0');
  document.querySelector('#gear').textContent=String(Math.max(1,Math.min(6,Math.floor(Math.abs(state.speed)/8)+1)));
