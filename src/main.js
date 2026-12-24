@@ -509,14 +509,14 @@ function update(dt){
   }
  }
  traffic.forEach(v=>{v.t+=v.speed*dt/length;if(v.t>.965)v.t=.045;const f=frame(v.t),p=f.p.clone().addScaledVector(f.side,v.lane);v.car.position.set(p.x,p.y+.03,p.z);v.car.rotation.y=Math.atan2(-f.tan.x,-f.tan.z);v.car.userData.wheels?.forEach(w=>w.rotation.x-=v.speed*dt/.43);if(state.mode==='race'&&v.rival)v.t+=.009*dt;const gap=v.car.position.distanceTo(car.position);if(gap<2.6&&Math.abs(state.speed)>4){state.speed*=.91;state.velocity.multiplyScalar(.88);}});
- car.position.copy(state.pos);car.rotation.y=state.yaw-state.slip*.48;
+ car.position.copy(state.pos);car.position.y=state.pos.y+.045+state.bodyBounce;car.rotation.y=state.yaw-state.slip*.48;
  const cornerLoad=THREE.MathUtils.clamp(steer*speedRatio,-1,1);
  car.rotation.z=THREE.MathUtils.damp(car.rotation.z,-cornerLoad*.085-(state.drifting?steer*.045:0),4.2,dt);
  const targetPitch=(brake?.055:0)-(gas?.025:0)+Math.min(0,state.speed)*-.004;
  state.bodyPitch=THREE.MathUtils.damp(state.bodyPitch,targetPitch,5.5,dt);
  car.rotation.x=state.bodyPitch+Math.sin(state.elapsed*speedAbs*.13)*.004;
  state.bodyBounce=THREE.MathUtils.damp(state.bodyBounce,Math.sin(state.elapsed*17)*.012+Math.abs(cornerLoad)*.018,5,dt);
- car.position.y+=state.bodyBounce;
+ // Body bounce is applied as an offset from the track surface above, never accumulated frame-to-frame.
  car.userData.wheels.forEach(w=>{
   w.pivot.rotation.y=w.z<0?steer*.34:0;
   w.pivot.rotation.x-=state.speed*dt/.43;
