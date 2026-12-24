@@ -299,7 +299,7 @@ function makeCar(paint=0x9d2026){
 
 
 function makeTrafficCar(kind,paint){
- const root=new THREE.Group(),paintMat=new THREE.MeshPhysicalMaterial({color:paint,roughness:.3,metalness:.48,clearcoat:.72}),trim=material(0x111820,.48,.42),glass=new THREE.MeshPhysicalMaterial({color:0x142b3a,roughness:.12,metalness:.28,clearcoat:1}),rubber=material(0x080b0e,.95),alloy=material(0x9ba7ad,.24,.86);
+ const root=new THREE.Group(),paintMat=new THREE.MeshPhysicalMaterial({color:paint,roughness:.27,metalness:.52,clearcoat:.85,clearcoatRoughness:.16}),trim=material(0x101820,.42,.48),glass=new THREE.MeshPhysicalMaterial({color:0x0b1c29,roughness:.1,metalness:.32,clearcoat:1}),rubber=material(0x070a0d,.94),alloy=material(0xaeb9bf,.22,.9);
  const dims=[
   {w:1.82,h:.55,l:4.05,roofW:1.48,roofH:.62,roofL:1.82,roofZ:.08,wh:.39,wheelZ:1.27},
   {w:1.88,h:.62,l:4.25,roofW:1.56,roofH:.73,roofL:2.25,roofZ:.22,wh:.43,wheelZ:1.35},
@@ -307,33 +307,51 @@ function makeTrafficCar(kind,paint){
   {w:1.78,h:.52,l:3.82,roofW:1.46,roofH:.58,roofL:1.62,roofZ:.04,wh:.37,wheelZ:1.2},
   {w:2.02,h:.72,l:4.7,roofW:1.72,roofH:.9,roofL:2.35,roofZ:.28,wh:.46,wheelZ:1.48}
  ][kind%5];
- const add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;root.add(m);return m;};
- add(new RoundedBoxGeometry(dims.w,dims.h,dims.l,5,.14),paintMat,0,.65,0);
- add(new RoundedBoxGeometry(dims.roofW,dims.roofH,dims.roofL,5,.16),paintMat,0,1.17,dims.roofZ);
- // Dark side glazing and front/rear windscreens sit within the roof silhouette.
+ const add=(geo,mat,x,y,z,rx=0,ry=0,rz=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=true;m.receiveShadow=true;root.add(m);return m;};
+ add(new RoundedBoxGeometry(dims.w,dims.h,dims.l,6,.16),paintMat,0,.65,0);
+ add(new RoundedBoxGeometry(dims.roofW,dims.roofH,dims.roofL,6,.17),paintMat,0,1.17,dims.roofZ);
+ // Separate dark glazing, pillars and sloped windscreen planes give each silhouette depth.
  for(const side of [-1,1]){
   add(new RoundedBoxGeometry(.035,.43,dims.roofL*.72,3,.018),glass,side*dims.roofW*.505,1.22,dims.roofZ);
+  add(new RoundedBoxGeometry(.075,.55,.09,3,.02),trim,side*dims.roofW*.47,1.22,dims.roofZ-dims.roofL*.34,0,0,-side*.08);
+  add(new RoundedBoxGeometry(.075,.55,.09,3,.02),trim,side*dims.roofW*.47,1.22,dims.roofZ+dims.roofL*.34,0,0,side*.08);
   add(new RoundedBoxGeometry(.09,.07,.28,3,.025),trim,side*dims.w*.49,1.02,-.78);
   add(new RoundedBoxGeometry(.12,.13,.18,3,.035),paintMat,side*dims.w*.54,1.02,-.82);
   add(new RoundedBoxGeometry(.12,.16,dims.l*.65,3,.035),trim,side*(dims.w*.49),.48,0);
+  // Door handles and side protection strip.
+  add(new RoundedBoxGeometry(.16,.035,.045,2,.012),alloy,side*dims.w*.505,.76,.18);
  }
- add(new RoundedBoxGeometry(dims.roofW*.84,.34,.045,3,.018),glass,0,1.22,-dims.roofL*.5+dims.roofZ);
- add(new RoundedBoxGeometry(dims.roofW*.84,.31,.045,3,.018),glass,0,1.22,dims.roofL*.5+dims.roofZ);
- // Front grille, bumper details, headlamps and red rear light bars.
- add(new RoundedBoxGeometry(dims.w*.42,.2,.07,3,.025),trim,0,.58,-dims.l*.505);
+ const wind=new THREE.Mesh(new THREE.PlaneGeometry(dims.roofW*.88,.52),glass);wind.position.set(0,1.43,-dims.l*.34);wind.rotation.x=-.38;wind.castShadow=false;root.add(wind);
+ const rearGlass=new THREE.Mesh(new THREE.PlaneGeometry(dims.roofW*.86,.46),glass);rearGlass.position.set(0,1.43,dims.l*.34);rearGlass.rotation.x=Math.PI+.38;root.add(rearGlass);
+ // Front fascia: recessed grille, lower intake, projector lamps and fog-light pockets.
+ add(new RoundedBoxGeometry(dims.w*.42,.2,.075,3,.025),trim,0,.58,-dims.l*.505);
  add(new RoundedBoxGeometry(dims.w*.66,.13,.08,3,.025),trim,0,.43,-dims.l*.5);
+ add(new RoundedBoxGeometry(dims.w*.32,.12,.025,2,.008),material(0x35434d,.65,.5),0,.57,-dims.l*.55);
+ for(let n=0;n<7;n++)add(new RoundedBoxGeometry(.025,.09,.018,1,.004),alloy,-dims.w*.14+n*dims.w*.28/6,.57,-dims.l*.566);
+ const headMat=new THREE.MeshBasicMaterial({color:0xe8f8ff});
+ const tailMat=new THREE.MeshBasicMaterial({color:0xff1738});
  for(const side of [-1,1]){
-  add(new RoundedBoxGeometry(.38,.12,.045,3,.02),new THREE.MeshBasicMaterial({color:0xdff5ff}),side*dims.w*.34,.78,-dims.l*.505);
-  add(new RoundedBoxGeometry(.42,.11,.045,3,.02),new THREE.MeshBasicMaterial({color:0xff253d}),side*dims.w*.32,.78,dims.l*.505);
-  const wheel=new THREE.Group();wheel.position.set(side*(dims.w*.51),dims.wh,dims.wheelZ);root.add(wheel);
-  const tire=new THREE.Mesh(new THREE.CylinderGeometry(dims.wh,dims.wh,.23,24),rubber);tire.rotation.z=Math.PI/2;wheel.add(tire);
-  const rim=new THREE.Mesh(new THREE.CylinderGeometry(dims.wh*.61,dims.wh*.61,.245,20),alloy);rim.rotation.z=Math.PI/2;wheel.add(rim);
-  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.25,12),trim);hub.rotation.z=Math.PI/2;wheel.add(hub);
-  const rearWheel=new THREE.Group();rearWheel.position.set(side*dims.w*.51,dims.wh,-dims.wheelZ);root.add(rearWheel);
-  const rt=new THREE.Mesh(new THREE.CylinderGeometry(dims.wh,dims.wh,.23,24),rubber);rt.rotation.z=Math.PI/2;rearWheel.add(rt);
-  const rr=new THREE.Mesh(new THREE.CylinderGeometry(dims.wh*.61,dims.wh*.61,.245,20),alloy);rr.rotation.z=Math.PI/2;rearWheel.add(rr);
+  add(new RoundedBoxGeometry(.4,.105,.055,3,.022),headMat,side*dims.w*.34,.79,-dims.l*.515);
+  add(new RoundedBoxGeometry(.28,.055,.04,3,.018),new THREE.MeshBasicMaterial({color:0x9bdfff}),side*dims.w*.34,.69,-dims.l*.52);
+  add(new RoundedBoxGeometry(.48,.12,.06,3,.02),tailMat,side*dims.w*.32,.79,dims.l*.505);
+  add(new RoundedBoxGeometry(.19,.09,.035,2,.015),trim,side*dims.w*.34,.53,dims.l*.51);
  }
- root.userData.body=root;return root;
+ add(new RoundedBoxGeometry(dims.w*.58,.07,.08,3,.02),trim,0,.39,dims.l*.505);
+ // Wheels with open multi-spoke alloys, brake discs and visible tread shoulders.
+ const wheels=[];
+ for(const side of [-1,1])for(const z of [-dims.wheelZ,dims.wheelZ]){
+  const wheel=new THREE.Group();wheel.position.set(side*(dims.w*.51),dims.wh,z);root.add(wheel);wheels.push(wheel);
+  const tire=new THREE.Mesh(new THREE.CylinderGeometry(dims.wh,dims.wh,.24,28),rubber);tire.rotation.z=Math.PI/2;wheel.add(tire);
+  const rim=new THREE.Mesh(new THREE.CylinderGeometry(dims.wh*.66,dims.wh*.66,.255,24),alloy);rim.rotation.z=Math.PI/2;wheel.add(rim);
+  const disc=new THREE.Mesh(new THREE.CylinderGeometry(dims.wh*.48,dims.wh*.48,.018,24),material(0x58636a,.36,.8));disc.rotation.z=Math.PI/2;disc.position.x=side*.13;wheel.add(disc);
+  for(let k=0;k<5;k++){const a=k*Math.PI*2/5,spoke=new THREE.Mesh(new THREE.BoxGeometry(.045,.045,dims.wh*.9),alloy);spoke.position.set(side*.14,Math.cos(a)*dims.wh*.28,Math.sin(a)*dims.wh*.28);spoke.rotation.x=a;wheel.add(spoke);}
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,.27,14),trim);hub.rotation.z=Math.PI/2;wheel.add(hub);
+ }
+ // Mirrors, roof details, rear exhausts and a reflective registration plate.
+ for(const side of [-1,1])add(new RoundedBoxGeometry(.18,.1,.25,3,.04),paintMat,side*(dims.w*.56),1.12,-dims.l*.27,0,0,side*.12);
+ add(new RoundedBoxGeometry(dims.w*.38,.13,.035,3,.01),material(0xc5d0d5,.28,.5),0,.56,-dims.l*.555);
+ add(new RoundedBoxGeometry(dims.w*.38,.11,.035,3,.01),material(0xc5d0d5,.28,.5),0,.56,dims.l*.555);
+ root.userData.wheels=wheels;root.userData.body=root;return root;
 }
 
 function makeGallardo(paint=0xd84b18){
