@@ -34,7 +34,7 @@ const moon = new THREE.DirectionalLight(0xc4d9ff, 1.55);
 moon.position.set(-35, 55, 30); moon.castShadow = true;
 moon.shadow.mapSize.set(1024,1024); scene.add(moon);
 const material = (c,r=.8,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
-const asphaltCanvas=document.createElement('canvas');asphaltCanvas.width=512;asphaltCanvas.height=512;const actx=asphaltCanvas.getContext('2d');actx.fillStyle='#252a32';actx.fillRect(0,0,512,512);for(let i=0;i<36000;i++){const v=70+Math.random()*90;actx.fillStyle='rgba('+v+','+v+','+(v+8)+','+(Math.random()*.22)+')';const x=Math.random()*512,y=Math.random()*512,r=Math.random()*1.6+.25;actx.fillRect(x,y,r,r);}for(let i=0;i<90;i++){actx.strokeStyle='rgba(5,12,22,.12)';actx.lineWidth=Math.random()*3+.5;actx.beginPath();actx.moveTo(Math.random()*512,Math.random()*512);actx.lineTo(Math.random()*512,Math.random()*512);actx.stroke();}const asphaltTexture=new THREE.CanvasTexture(asphaltCanvas);asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;asphaltTexture.repeat.set(1,30);asphaltTexture.colorSpace=THREE.SRGBColorSpace;asphaltTexture.anisotropy=8;const roadMat=new THREE.MeshPhysicalMaterial({color:0x8a929e,map:asphaltTexture,roughness:.24,metalness:.22,clearcoat:1,clearcoatRoughness:.08}), edgeMat=material(0x8b9bb0,.38,.35), grassMat=material(0x111522), rockMat=material(0x202538), barkMat=material(0x30251f), leafMat=material(0x142b25);
+const asphaltCanvas=document.createElement('canvas');asphaltCanvas.width=512;asphaltCanvas.height=512;const actx=asphaltCanvas.getContext('2d');actx.fillStyle='#252a32';actx.fillRect(0,0,512,512);for(let i=0;i<36000;i++){const v=70+Math.random()*90;actx.fillStyle='rgba('+v+','+v+','+(v+8)+','+(Math.random()*.22)+')';const x=Math.random()*512,y=Math.random()*512,r=Math.random()*1.6+.25;actx.fillRect(x,y,r,r);}for(let i=0;i<90;i++){actx.strokeStyle='rgba(5,12,22,.12)';actx.lineWidth=Math.random()*3+.5;actx.beginPath();actx.moveTo(Math.random()*512,Math.random()*512);actx.lineTo(Math.random()*512,Math.random()*512);actx.stroke();}const asphaltTexture=new THREE.CanvasTexture(asphaltCanvas);asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;asphaltTexture.repeat.set(1,30);asphaltTexture.colorSpace=THREE.SRGBColorSpace;asphaltTexture.anisotropy=8;const roadMat=new THREE.MeshPhysicalMaterial({color:0x555e68,map:asphaltTexture,roughness:.19,metalness:.12,clearcoat:1,clearcoatRoughness:.055}), edgeMat=material(0x8b9bb0,.38,.35), grassMat=material(0x111522), rockMat=material(0x202538), barkMat=material(0x30251f), leafMat=material(0x142b25);
 const points=[
  [0,0,0],[0,0,-32],[13,1,-52],[27,2,-75],[25,3,-99],[5,4,-116],[-18,5,-137],[-27,6,-163],[-12,7,-188],[12,8,-207],[23,9,-232],[8,10,-255],[-16,11,-278],[-22,12,-303],[0,13,-327],[24,14,-350],[27,15,-375],[5,16,-400]
 ].map(p=>new THREE.Vector3(...p));
@@ -42,30 +42,44 @@ const track=new THREE.CatmullRomCurve3(points);
 const length=track.getLength();
 function frame(t){const p=track.getPointAt(THREE.MathUtils.clamp(t,0,1)),tan=track.getTangentAt(THREE.MathUtils.clamp(t,0,1)).normalize(),side=new THREE.Vector3(-tan.z,0,tan.x).normalize();return {p,tan,side};}
 function buildRoad(){
- const n=850,vertices=[],uvs=[],indices=[],leftEdge=[],rightEdge=[],centerMarks=[];
+ const n=1100,vertices=[],uvs=[],indices=[],leftEdge=[],rightEdge=[];
  for(let i=0;i<=n;i++){
-  const {p,side}=frame(i/n);
-  const l=new THREE.Vector3(p.x-side.x*7.2,p.y+.035,p.z-side.z*7.2);
-  const r=new THREE.Vector3(p.x+side.x*7.2,p.y+.035,p.z+side.z*7.2);
-  vertices.push(l.x,l.y,l.z,r.x,r.y,r.z);uvs.push(0,i/n*30,1,i/n*30);leftEdge.push(l.clone().setY(p.y+.075));rightEdge.push(r.clone().setY(p.y+.075));
+  const {p,side}=frame(i/n),l=p.clone().addScaledVector(side,-7.2),r=p.clone().addScaledVector(side,7.2);
+  l.y+=.035;r.y+=.035;vertices.push(l.x,l.y,l.z,r.x,r.y,r.z);uvs.push(0,i/n*42,1,i/n*42);
+  leftEdge.push(l.clone().setY(p.y+.065));rightEdge.push(r.clone().setY(p.y+.065));
  }
  for(let i=0;i<n;i++){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(indices);g.computeVertexNormals();
- const road=new THREE.Mesh(g,roadMat);road.receiveShadow=true;road.castShadow=false;scene.add(road);
- const edgeMatLine=new THREE.LineBasicMaterial({color:0xd3d8d9,transparent:true,opacity:.82});
- scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(leftEdge),edgeMatLine));
- scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(rightEdge),edgeMatLine));
- // Broken white lane divider follows the road tangent, never crosses the carriageway.
- for(let i=0;i<n;i+=30){
-  const {p,tan}=frame((i+7)/n),dash=new THREE.Mesh(new THREE.BoxGeometry(.13,.035,5.2),new THREE.MeshBasicMaterial({color:0xb8c6cf}));
-  dash.position.set(p.x,p.y+.09,p.z);dash.rotation.y=Math.atan2(tan.x,tan.z);scene.add(dash);
+ const road=new THREE.Mesh(g,roadMat);road.receiveShadow=true;scene.add(road);
+ // Continuous painted edge lines and a raised, worn shoulder on both sides.
+ function ribbon(offset,width,y,mat){
+  const v=[],idx=[];
+  for(let i=0;i<=n;i++){const {p,side}=frame(i/n),a=p.clone().addScaledVector(side,offset-width/2),b=p.clone().addScaledVector(side,offset+width/2);a.y+=y;b.y+=y;v.push(a.x,a.y,a.z,b.x,b.y,b.z);}
+  for(let i=0;i<n;i++){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2);}
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geo.setIndex(idx);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,mat);mesh.receiveShadow=true;scene.add(mesh);
  }
- const shoulderMat=new THREE.MeshStandardMaterial({color:0x252b36,roughness:.78,metalness:.12});
+ const paint=new THREE.MeshStandardMaterial({color:0xd5d8d4,roughness:.58,metalness:.04,emissive:0x202326,emissiveIntensity:.12});
+ const shoulder=new THREE.MeshStandardMaterial({color:0x343b43,roughness:.86,metalness:.06});
+ const curb=new THREE.MeshStandardMaterial({color:0x777d80,roughness:.72,metalness:.08});
+ ribbon(-6.88,.22,.075,paint);ribbon(6.88,.22,.075,paint);
+ ribbon(-7.95,1.25,.012,shoulder);ribbon(7.95,1.25,.012,shoulder);
+ ribbon(-8.62,.12,.06,curb);ribbon(8.62,.12,.06,curb);
+ // Faint longitudinal tyre-wear bands catch the lamps in the wet surface.
+ const wear=new THREE.MeshStandardMaterial({color:0x171e27,roughness:.3,metalness:.12,transparent:true,opacity:.32,depthWrite:false});
+ ribbon(-2.05,.72,.052,wear);ribbon(2.05,.72,.052,wear);
+ // Broken white centre marking, built as one buffer instead of hundreds of draw calls.
+ const mv=[],mi=[];let cursor=0;
+ for(let i=10;i<n;i+=34){const {p,side}=frame((i+7)/n),a=p.clone().addScaledVector(side,-.075),b=p.clone().addScaledVector(side,.075);a.y+=.095;b.y+=.095;const fwd=frame((i+7)/n).tan.clone().multiplyScalar(4.4);const c=a.clone().add(fwd),d=b.clone().add(fwd);mv.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z,d.x,d.y,d.z);mi.push(cursor,cursor+1,cursor+2,cursor+1,cursor+3,cursor+2);cursor+=4;}
+ const mg=new THREE.BufferGeometry();mg.setAttribute('position',new THREE.Float32BufferAttribute(mv,3));mg.setIndex(mi);mg.computeVertexNormals();scene.add(new THREE.Mesh(mg,new THREE.MeshStandardMaterial({color:0xe1e2dc,roughness:.55,metalness:.02,emissive:0x17191a})));
+ // Reflective cat-eye road studs and short curb reflectors.
+ const studMat=new THREE.MeshBasicMaterial({color:0xb8d8e8});
+ for(let i=12;i<n;i+=22){const {p,side}=frame(i/n);for(const sign of [-1,1]){const stud=new THREE.Mesh(new THREE.BoxGeometry(.12,.035,.22),studMat);stud.position.copy(p).addScaledVector(side,sign*6.55);stud.position.y=p.y+.085;scene.add(stud);}}
+ const railMat=new THREE.MeshStandardMaterial({color:0x697681,roughness:.38,metalness:.72});
  for(const sign of [-1,1]){
   const railPoints=[];
-  for(let i=0;i<=n;i++){const {p,side}=frame(i/n);railPoints.push(new THREE.Vector3(p.x+side.x*8.1*sign,p.y+.65,p.z+side.z*8.1*sign));}
-  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(railPoints),new THREE.LineBasicMaterial({color:0x566273,transparent:true,opacity:.7})));
-  for(let i=0;i<n;i+=18){const {p,side}=frame(i/n),post=new THREE.Mesh(new THREE.BoxGeometry(.12,.85,.12),shoulderMat);post.position.set(p.x+side.x*8.1*sign,p.y+.42,p.z+side.z*8.1*sign);scene.add(post);}
+  for(let i=0;i<=n;i++){const {p,side}=frame(i/n);railPoints.push(p.clone().addScaledVector(side,8.9*sign).setY(p.y+.72));}
+  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(railPoints),new THREE.LineBasicMaterial({color:0x778996,transparent:true,opacity:.82})));
+  for(let i=0;i<n;i+=18){const {p,side}=frame(i/n),post=new THREE.Mesh(new THREE.BoxGeometry(.13,.82,.14),railMat);post.position.copy(p).addScaledVector(side,8.9*sign);post.position.y=p.y+.4;scene.add(post);}
  }
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(900,900),grassMat);ground.rotation.x=-Math.PI/2;ground.position.set(0,-.8,-195);ground.receiveShadow=true;scene.add(ground);
 }
