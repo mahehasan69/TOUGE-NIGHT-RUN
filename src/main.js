@@ -66,7 +66,7 @@ const windowCanvas=document.createElement('canvas');windowCanvas.width=128;windo
 const signMats=[0xff3c9e,0x35dfff,0xc8ff58,0xffa34d].map(c=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:2.4,roughness:.35}));
 const cityGround=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),new THREE.MeshStandardMaterial({color:0x101522,roughness:.38,metalness:.22}));cityGround.rotation.x=-Math.PI/2;cityGround.position.set(0,-.72,-190);cityGround.receiveShadow=true;scene.add(cityGround);
 // Dense original Japanese mid-rise district. Geometry is instanced for mobile-friendly draw calls.
-const facadeGlass=new THREE.MeshStandardMaterial({map:windowTexture,roughness:.18,metalness:.32,emissive:0x344b60,emissiveMap:windowTexture,emissiveIntensity:.55});
+const cityMetal=material(0x34414d,.42,.72);const facadeGlass=new THREE.MeshStandardMaterial({map:windowTexture,roughness:.18,metalness:.32,emissive:0x344b60,emissiveMap:windowTexture,emissiveIntensity:.55});
 const darkGlass=material(0x101c2a,.12,.62),concreteMats=[0x222a35,0x30303a,0x202c36,0x35333b].map(c=>material(c,.72,.28));
 const windowGeo=new THREE.PlaneGeometry(.86,1.18),windowInstances=new THREE.InstancedMesh(windowGeo,facadeGlass,2800);
 const balconyInstances=new THREE.InstancedMesh(new THREE.BoxGeometry(1.22,.12,.48),material(0x64717a,.42,.72),900);
@@ -83,8 +83,8 @@ for(let i=0;i<48;i++){
   const shell=new THREE.Mesh(new THREE.BoxGeometry(width,height,depth),concreteMats[i%concreteMats.length]);shell.position.y=height/2;shell.castShadow=true;shell.receiveShadow=true;building.add(shell);
   const podium=new THREE.Mesh(new THREE.BoxGeometry(width+1,2.8,depth+.8),concreteMats[(i+1)%4]);podium.position.y=1.35;building.add(podium);
   const crown=new THREE.Mesh(new THREE.BoxGeometry(width*.72,1.8,depth*.72),concreteMats[(i+2)%4]);crown.position.set(width*.06,height+.8,0);building.add(crown);
-  const roofUnit=new THREE.Mesh(new THREE.BoxGeometry(width*.22,1.8,depth*.28),landmarkMetal);roofUnit.position.set(-width*.2,height+1.7,depth*.08);building.add(roofUnit);
-  const antenna=new THREE.Mesh(new THREE.CylinderGeometry(.035,.06,3.8,5),poleMat);antenna.position.set(width*.28,height+2.8,0);building.add(antenna);
+  const roofUnit=new THREE.Mesh(new THREE.BoxGeometry(width*.22,1.8,depth*.28),cityMetal);roofUnit.position.set(-width*.2,height+1.7,depth*.08);building.add(roofUnit);
+  const antenna=new THREE.Mesh(new THREE.CylinderGeometry(.035,.06,3.8,5),cityMetal);antenna.position.set(width*.28,height+2.8,0);building.add(antenna);
   scene.add(building);
   const cols=Math.max(3,Math.floor(width/1.65));
   for(let row=0;row<floors;row++)for(let col=0;col<cols;col++){
