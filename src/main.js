@@ -48,7 +48,8 @@ for(let i=0;i<95;i++){let x=Math.random()*1024,y=Math.random()*1024;actx.strokeS
 for(let i=0;i<42;i++){const x=35+Math.random()*954,y=Math.random()*1024,rx=8+Math.random()*42,ry=4+Math.random()*18;const grd=actx.createRadialGradient(x,y,1,x,y,Math.max(rx,ry));grd.addColorStop(0,'rgba(5,12,20,.46)');grd.addColorStop(.65,'rgba(8,16,25,.24)');grd.addColorStop(1,'rgba(8,16,25,0)');actx.fillStyle=grd;actx.beginPath();actx.ellipse(x,y,rx,ry,Math.random()*.3,0,Math.PI*2);actx.fill();}
 for(let i=0;i<18000;i++){const v=100+Math.random()*110;actx.fillStyle='rgba('+v+','+v+','+(v+5)+','+(Math.random()*.11)+')';const x=Math.random()*1024,y=Math.random()*1024,r=Math.random()*1.3+.2;actx.fillRect(x,y,r,r);}
 const asphaltTexture=new THREE.CanvasTexture(asphaltCanvas);asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;asphaltTexture.repeat.set(1,42);asphaltTexture.colorSpace=THREE.SRGBColorSpace;asphaltTexture.anisotropy=8;
-const roadMat=new THREE.MeshPhysicalMaterial({color:0x858d96,map:asphaltTexture,bumpMap:asphaltTexture,bumpScale:.035,roughness:.24,metalness:.08,clearcoat:.82,clearcoatRoughness:.12});, edgeMat=material(0x8b9bb0,.38,.35), grassMat=material(0x111522), rockMat=material(0x202538), barkMat=material(0x30251f), leafMat=material(0x142b25);
+const roadMat=new THREE.MeshPhysicalMaterial({color:0x858d96,map:asphaltTexture,bumpMap:asphaltTexture,bumpScale:.035,roughness:.24,metalness:.08,clearcoat:.82,clearcoatRoughness:.12});
+const edgeMat=material(0x8b9bb0,.38,.35), grassMat=material(0x111522), rockMat=material(0x202538), barkMat=material(0x30251f), leafMat=material(0x142b25);
 const points=[
  [0,0,0],[0,0,-32],[13,1,-52],[27,2,-75],[25,3,-99],[5,4,-116],[-18,5,-137],[-27,6,-163],[-12,7,-188],[12,8,-207],[23,9,-232],[8,10,-255],[-16,11,-278],[-22,12,-303],[0,13,-327],[24,14,-350],[27,15,-375],[5,16,-400]
 ].map(p=>new THREE.Vector3(...p));
