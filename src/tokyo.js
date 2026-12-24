@@ -19,6 +19,7 @@ async function fetchOSM() {
     [35.6595, 139.7465, 35.674, 139.766]
   ];
   const endpoints = [
+    '/api/tokyo',
     'https://overpass.kumi.systems/api/interpreter',
     'https://overpass-api.de/api/interpreter',
     'https://overpass.nchc.org.tw/api/interpreter'
@@ -34,7 +35,7 @@ async function fetchOSM() {
     const body = 'data=' + encodeURIComponent(query);
     let tileLoaded = false;
     for (let attempt = 0; attempt < endpoints.length && !tileLoaded; attempt++) {
-      const endpoint = endpoints[(tileIndex + attempt) % endpoints.length];
+      const endpoint = endpoints[attempt];
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 28000);
       try {
@@ -44,7 +45,7 @@ async function fetchOSM() {
           body,
           signal: controller.signal
         });
-        if (!response.ok) throw new Error('HTTP ' + response.status + ' from ' + new URL(endpoint).hostname);
+        if (!response.ok) throw new Error('HTTP ' + response.status + ' from ' + (endpoint.startsWith('/') ? 'same-origin map proxy' : new URL(endpoint).hostname));
         const data = await response.json();
         if (!data.elements?.length) throw new Error('Empty map tile ' + (tileIndex + 1));
         for (const element of data.elements) collected.set(element.type + '/' + element.id, element);
