@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const CENTER = { lat: 35.6586, lon: 139.7454 };
 const BBOX = '35.645,139.727,35.674,139.766';
@@ -52,7 +53,7 @@ function addRoad(THREE, group, coords, width, kind) {
   }
 }
 
-function addBuilding(THREE, group, coords, tags, index) {
+function addBuilding(THREE, coords, tags, index) {
   if (coords.length < 4) return;
   const shape = new THREE.Shape();
   coords.forEach((p, i) => i ? shape.lineTo(p.x, -p.z) : shape.moveTo(p.x, -p.z));
@@ -62,9 +63,8 @@ function addBuilding(THREE, group, coords, tags, index) {
   const height = Number.isFinite(rawHeight) ? THREE.MathUtils.clamp(rawHeight, 3, 95) : Number.isFinite(levels) ? THREE.MathUtils.clamp(levels * 3.1, 3, 95) : 7 + (index % 7) * 2.1;
   const geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false, curveSegments: 1 });
   geo.rotateX(-Math.PI / 2);
-  const palette = [0x59616a,0x6b6b68,0x454f5b,0x77746e,0x525b62,0x8a8278];
-  const mat = new THREE.MeshStandardMaterial({ color: palette[index % palette.length], roughness: .88, metalness: .12 });
-  const mesh = new THREE.Mesh(geo, mat); mesh.position.y = .02; mesh.castShadow = height < 32; mesh.receiveShadow = true; group.add(mesh);
+  geo.translate(0, .02, 0);
+  return { geo, paletteIndex: index % 6 };
 }
 
 function addTokyoTower(THREE, group) {
@@ -109,19 +109,25 @@ export async function loadTokyoMap(THREE, scene) {
   const buildings = data.elements.filter(el => el.type === 'way' && el.tags?.building && el.nodes?.length > 3);
   const group = new THREE.Group(); group.name = 'REAL_TOKYO_MINATO_OSM';
   const roadWays = [];
+  const roadSegments = [];
+  const buildingGeometries = Array.from({ length: 6 }, () => []);
   for (const way of roads) {
     const coords = way.nodes.map(id => nodes.get(id)).filter(Boolean);
     if (coords.length < 2) continue;
     const type = way.tags.highway;
     const widths = { motorway: 15, trunk: 13, primary: 11, secondary: 9, tertiary: 7, residential: 5.8, service: 4.2, unclassified: 5.2, living_street: 5.2, motorway_link: 7.5, trunk_link: 7.5, primary_link: 7 };
-    addRoad(THREE, group, coords, widths[type] || 5.5, type);
+    const roadWidth = widths[type] || 5.5;
+    addRoad(THREE, group, coords, roadWidth, type);
+    for (let i = 0; i < coords.length - 1; i++) roadSegments.push({ a: coords[i], b: coords[i + 1], halfWidth: roadWidth / 2, kind: type });
     if (['motorway','trunk','primary','secondary','tertiary'].includes(type)) roadWays.push({ way, coords, score: coords.length + (type === 'trunk' ? 100 : type === 'primary' ? 50 : 0) });
   }
   let buildingIndex = 0;
   for (const way of buildings) {
     const coords = way.nodes.map(id => nodes.get(id)).filter(Boolean);
-    if (coords.length >= 4) addBuilding(THREE, group, coords, way.tags || {}, buildingIndex++);
+    if (coords.length >= 4) { const result = addBuilding(THREE, coords, way.tags || {}, buildingIndex++); if (result) buildingGeometries[result.paletteIndex].push(result.geo); }
   }
+  const buildingPalette = [0x59616a,0x6b6b68,0x454f5b,0x77746e,0x525b62,0x8a8278];
+  buildingGeometries.forEach((geometries, i) => { if (!geometries.length) return; const merged = mergeGeometries(geometries, false); if (!merged) return; const mesh = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ color: buildingPalette[i], roughness: .88, metalness: .12 })); mesh.receiveShadow = true; group.add(mesh); });
   // Start the guided driving route on the longest mapped arterial near Tokyo Tower.
   roadWays.sort((a,b) => b.score - a.score);
   const origin = project(CENTER.lat, CENTER.lon);
@@ -141,5 +147,5 @@ export async function loadTokyoMap(THREE, scene) {
   ground.rotation.x = -Math.PI / 2; ground.position.set(0, -.16, 0); ground.receiveShadow = true; group.add(ground);
   scene.add(group);
   const attribution = document.createElement('div'); attribution.textContent = 'MAP DATA © OPENSTREETMAP CONTRIBUTORS · MINATO, TOKYO'; attribution.style.cssText = 'position:fixed;left:14px;bottom:14px;z-index:4;padding:6px 9px;background:#071019cc;color:#c4d0d8;border:1px solid #ffffff22;font:8px monospace;letter-spacing:1px;pointer-events:none'; document.body.appendChild(attribution);
-  return { routePoints, roadCount: roads.length, buildingCount: buildingIndex, group };
+  return { routePoints, roadSegments, roadCount: roads.length, buildingCount: buildingIndex, group };
 }
