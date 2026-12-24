@@ -5,6 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import './style.css';
+import { loadTokyoMap } from './tokyo.js';
 window.addEventListener('error',e=>{console.error('GAME RUNTIME ERROR',e.error||e.message);let box=document.querySelector('#runtimeError');if(!box){box=document.createElement('div');box.id='runtimeError';document.body.appendChild(box);}box.textContent='GAME ERROR: '+(e.message||'Unknown runtime error');box.style.cssText='position:fixed;z-index:99;left:12px;right:12px;bottom:12px;padding:14px;background:#4a1018;color:white;font:13px monospace;border:1px solid #ff6878';});
 window.addEventListener('unhandledrejection',e=>{console.error('GAME PROMISE ERROR',e.reason);let box=document.querySelector('#runtimeError');if(!box){box=document.createElement('div');box.id='runtimeError';document.body.appendChild(box);}box.textContent='GAME ERROR: '+(e.reason?.message||String(e.reason));box.style.cssText='position:fixed;z-index:99;left:12px;right:12px;bottom:12px;padding:14px;background:#4a1018;color:white;font:13px monospace;border:1px solid #ff6878';});
 
@@ -28,8 +29,8 @@ composer.addPass(new RenderPass(scene,camera));
 const bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.58,.62,.78);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
-scene.add(new THREE.HemisphereLight(0xa9c8ed, 0x343746, 1.35));
-scene.add(new THREE.AmbientLight(0x667b9b,.78));
+const hemiLight = new THREE.HemisphereLight(0xa9c8ed, 0x343746, 1.35); scene.add(hemiLight);
+const ambientLight = new THREE.AmbientLight(0x667b9b,.78); scene.add(ambientLight);
 const moon = new THREE.DirectionalLight(0xc4d9ff, 1.55);
 moon.position.set(-35, 55, 30); moon.castShadow = true;
 moon.shadow.mapSize.set(1024,1024); scene.add(moon);
@@ -50,11 +51,11 @@ for(let i=0;i<18000;i++){const v=100+Math.random()*110;actx.fillStyle='rgba('+v+
 const asphaltTexture=new THREE.CanvasTexture(asphaltCanvas);asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;asphaltTexture.repeat.set(1,42);asphaltTexture.colorSpace=THREE.SRGBColorSpace;asphaltTexture.anisotropy=8;
 const roadMat=new THREE.MeshPhysicalMaterial({color:0x858d96,map:asphaltTexture,bumpMap:asphaltTexture,bumpScale:.035,roughness:.24,metalness:.08,clearcoat:.82,clearcoatRoughness:.12});
 const edgeMat=material(0x8b9bb0,.38,.35), grassMat=material(0x111522), rockMat=material(0x202538), barkMat=material(0x30251f), leafMat=material(0x142b25);
-const points=[
+let points=[
  [0,0,0],[0,0,-32],[13,1,-52],[27,2,-75],[25,3,-99],[5,4,-116],[-18,5,-137],[-27,6,-163],[-12,7,-188],[12,8,-207],[23,9,-232],[8,10,-255],[-16,11,-278],[-22,12,-303],[0,13,-327],[24,14,-350],[27,15,-375],[5,16,-400]
 ].map(p=>new THREE.Vector3(...p));
-const track=new THREE.CatmullRomCurve3(points);
-const length=track.getLength();
+let track=new THREE.CatmullRomCurve3(points);
+let length=track.getLength();
 function frame(t){const p=track.getPointAt(THREE.MathUtils.clamp(t,0,1)),tan=track.getTangentAt(THREE.MathUtils.clamp(t,0,1)).normalize(),side=new THREE.Vector3(-tan.z,0,tan.x).normalize();return {p,tan,side};}
 function buildRoad(){
  const n=1100,vertices=[],uvs=[],indices=[],leftEdge=[],rightEdge=[];
@@ -430,6 +431,7 @@ function makeGallardo(paint=0xd84b18){
  }
  g.userData.body=g;return g;
 }
+const legacyWorldObjects=[...scene.children];
 const car=makeGallardo(0xd94b18);scene.add(car);
 
 const traffic=[];
@@ -446,6 +448,30 @@ raceCheckpoints.forEach((t,i)=>{
 });
 const state={pos:track.getPointAt(.012),yaw:0,speed:0,velocity:new THREE.Vector3(),score:0,mode:'free',started:false,paused:true,elapsed:0,camera:0,drifting:false,slip:0,bodyBounce:0,bodyPitch:0,raceCountdown:3,checkpoint:0,raceFinished:false,studio:false,studioYaw:0,studioPitch:.28,studioDistance:10,studioFov:48,studioExposure:1.15,studioDragging:false,lastPointerX:0,lastPointerY:0};
 car.position.copy(state.pos);
+let mapReady=false;
+const startButton=document.querySelector('#startBtn');
+startButton.disabled=true;
+startButton.innerHTML='LOADING REAL TOKYO MAP <span>…</span>';
+loadTokyoMap(THREE,scene).then(map=>{
+  legacyWorldObjects.forEach(object=>{if(object!==hemiLight&&object!==ambientLight&&object!==moon)object.visible=false;});
+  checkpointObjects.forEach(object=>object.visible=false);
+  track=new THREE.CatmullRomCurve3(map.routePoints,false,'centripetal',.5);
+  length=track.getLength();
+  state.pos=track.getPointAt(.012);
+  const initialFrame=frame(.012);
+  state.yaw=Math.atan2(-initialFrame.tan.x,-initialFrame.tan.z);
+  car.position.copy(state.pos);car.rotation.y=state.yaw;
+  traffic.forEach((vehicle,i)=>{vehicle.t=.06+i*.07;});
+  mapReady=true;startButton.disabled=false;startButton.innerHTML='START ENGINE <span>→</span>';
+  document.querySelector('#modeLabel').textContent='TOKYO / MINATO';
+  toast('TOKYO MAP READY · '+map.roadCount+' ROADS · '+map.buildingCount+' BUILDINGS');
+}).catch(error=>{
+  console.error('TOKYO MAP LOAD FAILED',error);
+  startButton.disabled=false;startButton.innerHTML='START ENGINE <span>→</span>';
+  const box=document.querySelector('#runtimeError')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'runtimeError'}));
+  box.textContent='TOKYO MAP DATA FAILED: '+(error?.message||String(error))+' — retry by refreshing.';
+  box.style.cssText='position:fixed;z-index:99;left:12px;right:12px;bottom:12px;padding:14px;background:#4a1018;color:white;font:12px monospace;border:1px solid #ff6878';
+});
 const keys={},touch={left:false,right:false,gas:false,brake:false,handbrake:false};
 addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape')pauseToggle();if(e.code==='KeyC'&&!state.studio)state.camera=(state.camera+1)%3;if(e.code==='KeyP'||e.code==='KeyI')state.studio?exitStudio():enterStudio();if(state.studio){if(e.code==='KeyB')toggleStudioLens();if(e.code==='KeyR')resetStudio();if(e.code==='Equal'||e.code==='NumpadAdd')changeExposure(.1);if(e.code==='Minus'||e.code==='NumpadSubtract')changeExposure(-.1);if(e.code==='KeyH')studioPanel.classList.toggle('minimal');}});
 addEventListener('keyup',e=>keys[e.code]=false);
@@ -453,7 +479,7 @@ document.querySelectorAll('[data-control]').forEach(b=>{const k=b.dataset.contro
 let chosen='free';document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{chosen=b.dataset.mode;document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('active',x===b));}));
 const intro=document.querySelector('#intro'),hud=document.querySelector('#hud'),pause=document.querySelector('#pause'),studioPanel=document.querySelector('#studio');
 function toast(msg){const t=document.querySelector('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1500);}
-function start(){state.mode=chosen;state.started=true;state.paused=false;state.elapsed=0;state.score=0;state.speed=0;state.velocity.set(0,0,0);state.slip=0;state.drifting=false;state.checkpoint=0;state.raceFinished=false;state.raceCountdown=state.mode==='race'?3:0;document.querySelector('#raceStatus').textContent=state.mode==='race'?'3':'';state.pos=track.getPointAt(.012);state.yaw=0;car.position.copy(state.pos);car.rotation.set(0,state.yaw,0);intro.classList.add('hidden');pause.classList.add('hidden');hud.classList.remove('hidden');document.querySelector('#modeLabel').textContent=({free:'FREE DRIVE',drift:'DRIFT CHALLENGE',race:'STREET RACE'})[state.mode];toast('SESSION STARTED');}
+function start(){if(!mapReady){toast('WAIT FOR TOKYO MAP TO LOAD');return;}state.mode=chosen;state.started=true;state.paused=false;state.elapsed=0;state.score=0;state.speed=0;state.velocity.set(0,0,0);state.slip=0;state.drifting=false;state.checkpoint=0;state.raceFinished=false;state.raceCountdown=state.mode==='race'?3:0;document.querySelector('#raceStatus').textContent=state.mode==='race'?'3':'';state.pos=track.getPointAt(.012);state.yaw=0;car.position.copy(state.pos);car.rotation.set(0,state.yaw,0);intro.classList.add('hidden');pause.classList.add('hidden');hud.classList.remove('hidden');document.querySelector('#modeLabel').textContent=({free:'FREE DRIVE',drift:'DRIFT CHALLENGE',race:'STREET RACE'})[state.mode];toast('SESSION STARTED');}
 function pauseToggle(){if(!state.started||state.studio)return;state.paused=!state.paused;pause.classList.toggle('hidden',!state.paused);}
 function enterStudio(){if(!state.started)start();state.studio=true;state.paused=true;pause.classList.add('hidden');hud.classList.add('hidden');studioPanel.classList.remove('hidden');state.studioYaw=0;state.studioPitch=.28;state.studioDistance=10;state.studioFov=48;renderer.toneMappingExposure=state.studioExposure;toast('PHOTO STUDIO / READY');}
 function exitStudio(){state.studio=false;state.paused=false;studioPanel.classList.add('hidden');hud.classList.remove('hidden');}
