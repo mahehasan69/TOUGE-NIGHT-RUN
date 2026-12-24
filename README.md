@@ -1,4 +1,4 @@
-# TOUGE: NIGHT RUN — v0.2.0
+# TOUGE: NIGHT RUN — v0.3.0
 
 A browser-first Japanese mountain street-racing prototype built with Three.js.
 
@@ -11,6 +11,9 @@ A browser-first Japanese mountain street-racing prototype built with Three.js.
 - Drift score, speedometer and session timer
 - Keyboard and touch controls
 - Cinematic Photo Studio with orbit camera, zoom, lens toggle, exposure adjustment and PNG export
+- Neon Minato city blocks, emissive window textures, wet-look reflective asphalt and colored street lighting
+- Five moving AI traffic vehicles, including a faster rival car in Street Race mode
+- Reduced renderer pixel ratio and shared window texture for mobile performance
 - Responsive pit-lane start menu and pause menu
 
 ## Run locally
@@ -51,4 +54,4 @@ On touch screens, use the on-screen steering, gas, brake and drift buttons.
 4. Add photo mode, lighting presets and screenshot export.
 5. Add mobile performance tiers, PWA install support and Android packaging.
 
-The current vehicle and environment are procedural placeholders. Photo Studio is a camera and screenshot mode; it does not yet replace the arcade vehicle controller with realistic tire and suspension physics. This is a playable foundation, not a finished realistic simulator.
+The current vehicle and environment are procedural low-poly city and vehicle assets. Photo Studio is a camera and screenshot mode; it does not yet replace the arcade vehicle controller with realistic tire and suspension physics. This is a playable foundation, not a finished realistic simulator.
