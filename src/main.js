@@ -82,13 +82,15 @@ for(let i=0;i<18;i++){const {p,side}=frame(i/19),puddle=new THREE.Mesh(new THREE
 
 
 function makeCar(paint=0x9d2026){
- const car=new THREE.Group(),body=material(paint,.27,.65),glass=material(0x101c24,.17,.5),rubber=material(0x080a0c),rim=material(0xa7afb1,.25,.8);
+ const car=new THREE.Group(),body=material(paint,.23,.58),glass=material(0x263b49,.13,.55),rubber=material(0x080a0c),rim=material(0xa7afb1,.25,.8);
  const box=(w,h,d,mat,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(0,y,z);m.castShadow=true;car.add(m);return m;};
- box(2.05,.55,4.25,body,.72,0);box(1.9,.16,1.1,body,1.02,-1.45);box(1.65,.68,1.9,glass,1.28,.12);box(1.62,.12,1.3,body,1.66,.1);\n const hood=box(1.78,.12,1.15,body,1.03,-1.38);hood.rotation.x=-.035;\n const spoiler=new THREE.Mesh(new THREE.BoxGeometry(1.85,.09,.42),body);spoiler.position.set(0,1.28,1.88);car.add(spoiler);
+ box(2.05,.55,4.25,body,.72,0);box(1.9,.16,1.1,body,1.02,-1.45);box(1.65,.68,1.9,glass,1.28,.12);box(1.62,.12,1.3,body,1.66,.1);
+ const hood=box(1.78,.12,1.15,body,1.03,-1.38);hood.rotation.x=-.035;
+ const spoiler=new THREE.Mesh(new THREE.BoxGeometry(1.85,.09,.42),body);spoiler.position.set(0,1.28,1.88);car.add(spoiler);\n const hood=box(1.78,.12,1.15,body,1.03,-1.38);hood.rotation.x=-.035;\n const spoiler=new THREE.Mesh(new THREE.BoxGeometry(1.85,.09,.42),body);spoiler.position.set(0,1.28,1.88);car.add(spoiler);
  const head=new THREE.Mesh(new THREE.BoxGeometry(1.7,.13,.07),new THREE.MeshBasicMaterial({color:0xfff0d2}));head.position.set(0,.9,-2.15);car.add(head);
  const tail=new THREE.Mesh(new THREE.BoxGeometry(1.65,.12,.07),new THREE.MeshBasicMaterial({color:0xff2525}));tail.position.set(0,.9,2.15);car.add(tail);
  const wheels=[];for(const x of [-1,1])for(const z of [-1.38,1.38]){const pivot=new THREE.Group();pivot.position.set(x*1.03,.47,z);const tire=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.28,18),rubber);tire.rotation.z=Math.PI/2;pivot.add(tire);const hub=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.295,12),rim);hub.rotation.z=Math.PI/2;pivot.add(hub);car.add(pivot);wheels.push({pivot,z});}
- const lamps=new THREE.Group();const beamMat=new THREE.MeshBasicMaterial({color:0xfff0c9});for(const x of [-.68,.68]){const lamp=new THREE.Mesh(new THREE.BoxGeometry(.42,.12,.06),beamMat);lamp.position.set(x,.91,-2.17);lamps.add(lamp);const light=new THREE.SpotLight(0xe9f2ff,32,48,.38,.55,1.5);light.position.set(x,.9,-2.1);light.target.position.set(x,.15,-22);car.add(light,light.target);}car.add(lamps);car.userData.wheels=wheels;return car;
+ const lamps=new THREE.Group();const beamMat=new THREE.MeshBasicMaterial({color:0xfff0c9});for(const x of [-.68,.68]){const lamp=new THREE.Mesh(new THREE.BoxGeometry(.42,.12,.06),beamMat);lamp.position.set(x,.91,-2.17);lamps.add(lamp);const light=new THREE.SpotLight(0xe9f2ff,32,48,.38,.55,1.5);light.position.set(x,.9,-2.1);light.target.position.set(x,.15,-22);car.add(light,light.target);}car.add(lamps);const lamps=new THREE.Group();const beamMat=new THREE.MeshBasicMaterial({color:0xfff0c9});for(const x of [-.68,.68]){const lamp=new THREE.Mesh(new THREE.BoxGeometry(.42,.12,.06),beamMat);lamp.position.set(x,.91,-2.17);lamps.add(lamp);const light=new THREE.SpotLight(0xe9f2ff,32,48,.38,.55,1.5);light.position.set(x,.9,-2.1);light.target.position.set(x,.15,-22);car.add(light,light.target);}car.add(lamps);car.userData.wheels=wheels;return car;
 }
 const car=makeCar(0x9d2026);scene.add(car);
 const traffic=[];
