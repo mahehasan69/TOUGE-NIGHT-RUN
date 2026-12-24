@@ -508,7 +508,7 @@ function update(dt){
    if(state.checkpoint>=raceCheckpoints.length&&near.t>=.965){state.raceFinished=true;state.speed=0;document.querySelector('#raceStatus').textContent='FINISH';toast('RACE COMPLETE');}
   }
  }
- traffic.forEach(v=>{v.t+=v.speed*dt/length;if(v.t>.965)v.t=.045;const f=frame(v.t),p=f.p.clone().addScaledVector(f.side,v.lane);v.car.position.set(p.x,p.y+.03,p.z);v.car.rotation.y=Math.atan2(-f.tan.x,-f.tan.z);if(state.mode==='race'&&v.rival)v.t+=.009*dt;const gap=v.car.position.distanceTo(car.position);if(gap<2.6&&Math.abs(state.speed)>4){state.speed*=.91;state.velocity.multiplyScalar(.88);}});
+ traffic.forEach(v=>{v.t+=v.speed*dt/length;if(v.t>.965)v.t=.045;const f=frame(v.t),p=f.p.clone().addScaledVector(f.side,v.lane);v.car.position.set(p.x,p.y+.03,p.z);v.car.rotation.y=Math.atan2(-f.tan.x,-f.tan.z);v.car.userData.wheels?.forEach(w=>w.rotation.x-=v.speed*dt/.43);if(state.mode==='race'&&v.rival)v.t+=.009*dt;const gap=v.car.position.distanceTo(car.position);if(gap<2.6&&Math.abs(state.speed)>4){state.speed*=.91;state.velocity.multiplyScalar(.88);}});
  car.position.copy(state.pos);car.rotation.y=state.yaw-state.slip*.48;
  const cornerLoad=THREE.MathUtils.clamp(steer*speedRatio,-1,1);
  car.rotation.z=THREE.MathUtils.damp(car.rotation.z,-cornerLoad*.085-(state.drifting?steer*.045:0),4.2,dt);
