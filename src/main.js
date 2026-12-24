@@ -13,7 +13,7 @@ window.addEventListener('unhandledrejection',e=>{console.error('GAME PROMISE ERR
 const mount = document.querySelector('#game');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x080d1b);
-scene.fog = new THREE.FogExp2(0x10101f, 0.0105);
+scene.fog = new THREE.FogExp2(0x182337, 0.0068);
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .1, 700);
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance', preserveDrawingBuffer:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.2));
@@ -21,16 +21,16 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.48;
 mount.appendChild(renderer.domElement);
 const composer=new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene,camera));
 const bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.58,.62,.78);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
-scene.add(new THREE.HemisphereLight(0x7386b8, 0x11101c, .82));
-scene.add(new THREE.AmbientLight(0x263050,.42));
-const moon = new THREE.DirectionalLight(0x9eb8ff, 1.05);
+scene.add(new THREE.HemisphereLight(0xa9c8ed, 0x343746, 1.35));
+scene.add(new THREE.AmbientLight(0x667b9b,.78));
+const moon = new THREE.DirectionalLight(0xc4d9ff, 1.55);
 moon.position.set(-35, 55, 30); moon.castShadow = true;
 moon.shadow.mapSize.set(1024,1024); scene.add(moon);
 const material = (c,r=.8,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
@@ -72,7 +72,7 @@ function buildRoad(){
 buildRoad();
 function tree(x,z,s){const group=new THREE.Group(),h=4.4*s;const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12*s,.23*s,h,6),barkMat);trunk.position.y=h/2;group.add(trunk);for(let i=0;i<3;i++){const c=new THREE.Mesh(new THREE.ConeGeometry((1.4-i*.18)*s,2.7*s,7),leafMat);c.position.y=h*.55+i*1.08*s;group.add(c);}group.position.set(x,0,z);group.traverse(o=>{if(o.isMesh)o.castShadow=true;});scene.add(group);}
 
-const buildingMats=[0x171b30,0x202039,0x151d2b,0x282039].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.82,metalness:.18}));
+const buildingMats=[0x293449,0x32364c,0x263747,0x3a354c].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.82,metalness:.18}));
 const windowCanvas=document.createElement('canvas');windowCanvas.width=128;windowCanvas.height=256;const wctx=windowCanvas.getContext('2d');wctx.fillStyle='#101629';wctx.fillRect(0,0,128,256);for(let y=10;y<250;y+=27)for(let x=8;x<124;x+=25){if(Math.random()>.22){wctx.fillStyle=Math.random()>.55?'#59d9ff':'#e8b96b';wctx.globalAlpha=.45+Math.random()*.5;wctx.fillRect(x,y,13,17);}}wctx.globalAlpha=1;const windowTexture=new THREE.CanvasTexture(windowCanvas);windowTexture.colorSpace=THREE.SRGBColorSpace;const windowMat=new THREE.MeshBasicMaterial({map:windowTexture});
 const signMats=[0xff3c9e,0x35dfff,0xc8ff58,0xffa34d].map(c=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:2.4,roughness:.35}));
 const cityGround=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),new THREE.MeshStandardMaterial({color:0x101522,roughness:.38,metalness:.22}));cityGround.rotation.x=-Math.PI/2;cityGround.position.set(0,-.72,-190);cityGround.receiveShadow=true;scene.add(cityGround);
@@ -115,7 +115,7 @@ windowInstances.count=wi;balconyInstances.count=bi;pilasterInstances.count=pi;ac
 scene.add(windowInstances,balconyInstances,pilasterInstances,acInstances,signInstances);
 
 // Distant layered skyline: varied tower profiles, roof crowns and illuminated vertical cores.
-const skylineMats=[0x111a2a,0x182236,0x20263a,0x172b38].map(c=>material(c,.38,.48));
+const skylineMats=[0x202d42,0x293750,0x30364d,0x263d4b].map(c=>material(c,.38,.48));
 const skylineGlow=[0x36dfff,0xff4f9e,0xe7b96e].map(c=>new THREE.MeshBasicMaterial({color:c}));
 for(let i=0;i<42;i++){
  const side=i%2?1:-1,z=-18-(i/2)*18+(Math.random()-.5)*10;
