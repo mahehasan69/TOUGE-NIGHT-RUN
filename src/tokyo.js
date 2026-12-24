@@ -10,23 +10,56 @@ const project = (lat, lon) => {
 };
 
 async function fetchOSM() {
-  const query = `[out:json][timeout:30];(
-    way["highway"~"motorway|trunk|primary|secondary|tertiary|residential|unclassified|service|living_street|motorway_link|trunk_link|primary_link"](${BBOX});
-    way["building"](${BBOX});
-  );(._;>;);out body;`;
-  const body = 'data=' + encodeURIComponent(query);
-  const endpoints = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+  // Split the Minato extract into small tiles. A single large Overpass query
+  // often times out when it includes both roads, buildings and node recursion.
+  const bounds = [
+    [35.645, 139.727, 35.6595, 139.7465],
+    [35.645, 139.7465, 35.6595, 139.766],
+    [35.6595, 139.727, 35.674, 139.7465],
+    [35.6595, 139.7465, 35.674, 139.766]
+  ];
+  const endpoints = [
+    'https://overpass.kumi.systems/api/interpreter',
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.nchc.org.tw/api/interpreter'
+  ];
+  const collected = new Map();
   let lastError;
-  for (const endpoint of endpoints) {
-    try {
-      const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body });
-      if (!response.ok) throw new Error('OpenStreetMap server returned HTTP ' + response.status);
-      const data = await response.json();
-      if (!data.elements?.length) throw new Error('No map features returned for the selected Tokyo area');
-      return data;
-    } catch (error) { lastError = error; }
+  for (let tileIndex = 0; tileIndex < bounds.length; tileIndex++) {
+    const bbox = bounds[tileIndex].join(',');
+    const query = `[out:json][timeout:20];(
+      way["highway"~"motorway|trunk|primary|secondary|tertiary|residential|unclassified|service|living_street|motorway_link|trunk_link|primary_link"](${bbox});
+      way["building"](${bbox});
+    );out body;>;out skel qt;`;
+    const body = 'data=' + encodeURIComponent(query);
+    let tileLoaded = false;
+    for (let attempt = 0; attempt < endpoints.length && !tileLoaded; attempt++) {
+      const endpoint = endpoints[(tileIndex + attempt) % endpoints.length];
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 28000);
+      try {
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body,
+          signal: controller.signal
+        });
+        if (!response.ok) throw new Error('HTTP ' + response.status + ' from ' + new URL(endpoint).hostname);
+        const data = await response.json();
+        if (!data.elements?.length) throw new Error('Empty map tile ' + (tileIndex + 1));
+        for (const element of data.elements) collected.set(element.type + '/' + element.id, element);
+        tileLoaded = true;
+      } catch (error) {
+        lastError = error?.name === 'AbortError'
+          ? new Error('Map tile ' + (tileIndex + 1) + ' timed out')
+          : error;
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+    if (!tileLoaded) throw new Error('Tokyo map tile ' + (tileIndex + 1) + ' failed after trying backup servers: ' + (lastError?.message || 'network error'));
   }
-  throw lastError || new Error('Could not download Tokyo map data');
+  return { elements: [...collected.values()] };
 }
 
 function addRoad(THREE, group, coords, width, kind) {
