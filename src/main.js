@@ -449,6 +449,7 @@ raceCheckpoints.forEach((t,i)=>{
 const state={pos:track.getPointAt(.012),yaw:0,speed:0,velocity:new THREE.Vector3(),score:0,mode:'free',started:false,paused:true,elapsed:0,camera:0,drifting:false,slip:0,bodyBounce:0,bodyPitch:0,raceCountdown:3,checkpoint:0,raceFinished:false,studio:false,studioYaw:0,studioPitch:.28,studioDistance:10,studioFov:48,studioExposure:1.15,studioDragging:false,lastPointerX:0,lastPointerY:0};
 car.position.copy(state.pos);
 let mapReady=false;
+let tokyoRoadSegments=[];
 const startButton=document.querySelector('#startBtn');
 startButton.disabled=true;
 startButton.innerHTML='LOADING REAL TOKYO MAP <span>…</span>';
@@ -457,6 +458,7 @@ loadTokyoMap(THREE,scene).then(map=>{
   checkpointObjects.forEach(object=>object.visible=false);
   track=new THREE.CatmullRomCurve3(map.routePoints,false,'centripetal',.5);
   length=track.getLength();
+  tokyoRoadSegments=map.roadSegments;
   state.pos=track.getPointAt(.012);
   const initialFrame=frame(.012);
   state.yaw=Math.atan2(-initialFrame.tan.x,-initialFrame.tan.z);
@@ -491,6 +493,7 @@ document.querySelector('#startBtn').addEventListener('click',()=>{try{start();}c
 document.querySelector('#exitBtn').onclick=()=>{state.started=false;state.paused=true;pause.classList.add('hidden');hud.classList.add('hidden');intro.classList.remove('hidden');};
 const down=(...codes)=>codes.some(c=>keys[c]);
 function nearestOnTrack(pos){let best={d:Infinity,t:0,p:null};for(let i=0;i<=220;i++){const t=i/220,p=track.getPointAt(t),d=p.distanceTo(pos);if(d<best.d)best={d,t,p};}return best;}
+function nearestOnRoadNetwork(pos){let best={d:Infinity,p:null,halfWidth:2.5};for(const seg of tokyoRoadSegments){const dx=seg.b.x-seg.a.x,dz=seg.b.z-seg.a.z,l2=dx*dx+dz*dz;if(l2<.001)continue;const u=THREE.MathUtils.clamp(((pos.x-seg.a.x)*dx+(pos.z-seg.a.z)*dz)/l2,0,1);const p=new THREE.Vector3(seg.a.x+dx*u,0,seg.a.z+dz*u);const d=p.distanceTo(pos);if(d<best.d)best={d,p,halfWidth:seg.halfWidth};}return best;}
 function update(dt){
  if(!state.started||state.paused)return;
  state.elapsed+=dt;
@@ -524,14 +527,15 @@ function update(dt){
   state.slip=THREE.MathUtils.damp(state.slip,Math.atan2(lateral,Math.max(2,speedAbs)),3.5,dt);
   state.drifting=speedAbs>10&&Math.abs(state.slip)>.13&&Math.abs(steer)>.08;
   if(state.drifting)state.score+=Math.round(speedAbs*Math.abs(state.slip)*dt*24);
-  const near=nearestOnTrack(state.pos);
-  if(near.d>5.6){state.velocity.lerp(new THREE.Vector3(),THREE.MathUtils.clamp(dt*.9,0,1));state.pos.lerp(near.p,.035);state.speed*=Math.pow(.96,dt*60);}
-  if(near.d>9)state.speed*=Math.pow(.9,dt*60);
+  const near=nearestOnRoadNetwork(state.pos);
+  if(near.p&&near.d>Math.max(1.1,near.halfWidth-1.15)){state.velocity.lerp(new THREE.Vector3(),THREE.MathUtils.clamp(dt*1.15,0,1));state.pos.lerp(near.p,.075);state.speed*=Math.pow(.975,dt*60);}
+  if(!near.p||near.d>near.halfWidth+5)state.speed*=Math.pow(.88,dt*60);
   // Checkpoint order and finish state are driven by progress along the actual circuit.
   if(state.mode==='race'&&!state.raceFinished&&state.raceCountdown<=0){
+   const routeNear=nearestOnTrack(state.pos);
    const next=raceCheckpoints[state.checkpoint];
-   if(next!==undefined&&near.t>=next-.012){state.checkpoint++;document.querySelector('#raceStatus').textContent=state.checkpoint+'/'+raceCheckpoints.length+' CHECKPOINTS';toast('CHECKPOINT '+state.checkpoint);}
-   if(state.checkpoint>=raceCheckpoints.length&&near.t>=.965){state.raceFinished=true;state.speed=0;document.querySelector('#raceStatus').textContent='FINISH';toast('RACE COMPLETE');}
+   if(next!==undefined&&routeNear.t>=next-.012){state.checkpoint++;document.querySelector('#raceStatus').textContent=state.checkpoint+'/'+raceCheckpoints.length+' CHECKPOINTS';toast('CHECKPOINT '+state.checkpoint);}
+   if(state.checkpoint>=raceCheckpoints.length&&routeNear.t>=.965){state.raceFinished=true;state.speed=0;document.querySelector('#raceStatus').textContent='FINISH';toast('RACE COMPLETE');}
   }
  }
  traffic.forEach(v=>{v.t+=v.speed*dt/length;if(v.t>.965)v.t=.045;const f=frame(v.t),p=f.p.clone().addScaledVector(f.side,v.lane);v.car.position.set(p.x,p.y+.03,p.z);v.car.rotation.y=Math.atan2(-f.tan.x,-f.tan.z);v.car.userData.wheels?.forEach(w=>w.rotation.x-=v.speed*dt/.43);if(state.mode==='race'&&v.rival)v.t+=.009*dt;const gap=v.car.position.distanceTo(car.position);if(gap<2.6&&Math.abs(state.speed)>4){state.speed*=.91;state.velocity.multiplyScalar(.88);}});
