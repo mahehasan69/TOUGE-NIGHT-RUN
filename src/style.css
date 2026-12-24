@@ -25,3 +25,10 @@ body:has(.studio-panel:not(.hidden)) canvas{cursor:grab}body:has(.studio-panel:n
 .drift-tag{color:#ff5ba8;text-shadow:0 0 18px #ff5ba8}
 
 .race-status{margin-top:8px;color:#42dfff;font:11px 'DM Mono';letter-spacing:2px;text-shadow:0 0 12px #42dfff}.hud-center:has(#raceStatus:empty) .race-status{display:none}
+
+/* Night-drive image treatment: bloom is rendered in Three.js; these layers keep HUD crisp. */
+#vignette{background:radial-gradient(ellipse at 50% 48%,transparent 30%,rgba(1,5,12,.22) 68%,rgba(1,4,10,.72) 100%)}
+.topbar{background:linear-gradient(180deg,rgba(2,7,14,.86),rgba(2,7,14,.18) 78%,transparent)}
+.mode{backdrop-filter:blur(9px);box-shadow:inset 0 1px 0 rgba(255,255,255,.045)}
+.mode.active{box-shadow:inset 3px 0 0 #42dfff,0 0 28px rgba(35,194,255,.12)}
+.start-btn{box-shadow:0 8px 34px rgba(66,223,255,.2);text-shadow:0 1px 0 rgba(255,255,255,.24)}
