@@ -9,7 +9,7 @@ scene.background = new THREE.Color(0x080d1b);
 scene.fog = new THREE.FogExp2(0x10101f, 0.0105);
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .1, 700);
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance', preserveDrawingBuffer:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -44,7 +44,7 @@ buildRoad();
 function tree(x,z,s){const group=new THREE.Group(),h=4.4*s;const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12*s,.23*s,h,6),barkMat);trunk.position.y=h/2;group.add(trunk);for(let i=0;i<3;i++){const c=new THREE.Mesh(new THREE.ConeGeometry((1.4-i*.18)*s,2.7*s,7),leafMat);c.position.y=h*.55+i*1.08*s;group.add(c);}group.position.set(x,0,z);group.traverse(o=>{if(o.isMesh)o.castShadow=true;});scene.add(group);}
 
 const buildingMats=[0x171b30,0x202039,0x151d2b,0x282039].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.82,metalness:.18}));
-const windowMat=new THREE.MeshStandardMaterial({color:0x70d9ff,emissive:0x1688c8,emissiveIntensity:1.8});
+const windowCanvas=document.createElement('canvas');windowCanvas.width=128;windowCanvas.height=256;const wctx=windowCanvas.getContext('2d');wctx.fillStyle='#101629';wctx.fillRect(0,0,128,256);for(let y=10;y<250;y+=27)for(let x=8;x<124;x+=25){if(Math.random()>.22){wctx.fillStyle=Math.random()>.55?'#59d9ff':'#e8b96b';wctx.globalAlpha=.45+Math.random()*.5;wctx.fillRect(x,y,13,17);}}wctx.globalAlpha=1;const windowTexture=new THREE.CanvasTexture(windowCanvas);windowTexture.colorSpace=THREE.SRGBColorSpace;const windowMat=new THREE.MeshBasicMaterial({map:windowTexture});
 const signMats=[0xff3c9e,0x35dfff,0xc8ff58,0xffa34d].map(c=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:2.4,roughness:.35}));
 const cityGround=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),new THREE.MeshStandardMaterial({color:0x101522,roughness:.38,metalness:.22}));cityGround.rotation.x=-Math.PI/2;cityGround.position.set(0,-.72,-190);cityGround.receiveShadow=true;scene.add(cityGround);
 for(let i=0;i<48;i++){
@@ -53,7 +53,7 @@ for(let i=0;i<48;i++){
   const width=7+Math.random()*7,depth=8+Math.random()*8,height=10+Math.random()*24,offset=13+Math.random()*13;
   const b=new THREE.Group(),shell=new THREE.Mesh(new THREE.BoxGeometry(width,height,depth),buildingMats[i%buildingMats.length]);shell.position.y=height/2-.5;shell.castShadow=true;shell.receiveShadow=true;b.add(shell);
   const face=new THREE.Mesh(new THREE.BoxGeometry(width*.78,height*.68,.12),new THREE.MeshBasicMaterial({color:0x111827}));face.position.set(0,height*.53,sign>0?-depth/2-.07:depth/2+.07);b.add(face);
-  for(let row=0;row<Math.min(5,Math.floor(height/4));row++)for(let col=0;col<3;col++){const win=new THREE.Mesh(new THREE.BoxGeometry(width*.13,1.15,.15),windowMat);win.position.set((col-1)*width*.25,2.2+row*2.8,sign>0?-depth/2-.16:depth/2+.16);b.add(win);}
+  const glass=new THREE.Mesh(new THREE.PlaneGeometry(width*.72,height*.62),windowMat);glass.position.set(0,height*.53,sign>0?-depth/2-.17:depth/2+.17);if(sign<0)glass.rotation.y=Math.PI;b.add(glass);
   const board=new THREE.Mesh(new THREE.BoxGeometry(width*.72,1.25,.22),signMats[(i+(sign>0?1:0))%signMats.length]);board.position.set(0,Math.min(height-2,5.3),sign>0?-depth/2-.27:depth/2+.27);b.add(board);
   b.position.set(p.x+side.x*offset*sign,0,p.z+side.z*offset*sign);b.rotation.y=Math.atan2(-tan.x,-tan.z)+(sign>0?0:Math.PI);scene.add(b);
  }
