@@ -6,7 +6,6 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import './style.css';
 import { loadTokyoMap } from './tokyo.js';
-import { addRealTokyoBuildings } from './real-assets.js';
 import { addPlateauCity, updatePlateauCity } from './plateau.js';
 import { startAudio, updateAudio, toggleSound, playHorn } from './audio.js';
 window.addEventListener('error',e=>{console.error('GAME RUNTIME ERROR',e.error||e.message);let box=document.querySelector('#runtimeError');if(!box){box=document.createElement('div');box.id='runtimeError';document.body.appendChild(box);}box.textContent='GAME ERROR: '+(e.message||'Unknown runtime error');box.style.cssText='position:fixed;z-index:99;left:12px;right:12px;bottom:12px;padding:14px;background:#4a1018;color:white;font:13px monospace;border:1px solid #ff6878';});
@@ -16,8 +15,8 @@ window.addEventListener('unhandledrejection',e=>{console.error('GAME PROMISE ERR
 // suspension/tire-force controller in the physics milestone.
 const mount = document.querySelector('#game');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x080d1b);
-scene.fog = new THREE.FogExp2(0x182337, 0.0068);
+scene.background = new THREE.Color(0x101b2b);
+scene.fog = new THREE.FogExp2(0x1c2d40, 0.0026);
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .1, 700);
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance', preserveDrawingBuffer:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.2));
@@ -25,11 +24,11 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.48;
+renderer.toneMappingExposure = 1.62;
 mount.appendChild(renderer.domElement);
 const composer=new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene,camera));
-const bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.58,.62,.78);
+const bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.32,.48,.82);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 const hemiLight = new THREE.HemisphereLight(0xa9c8ed, 0x343746, 1.35); scene.add(hemiLight);
@@ -196,12 +195,12 @@ for(let side of [-1,1]){
 }
 for(let i=0;i<7;i++){const seg=new THREE.Mesh(new THREE.ConeGeometry(.52-i*.045,2.25,8),dragonBody);seg.rotation.z=Math.PI/2;seg.position.set(5+i*1.55,-.1,0);dragon.add(seg);}
 dragon.position.set(0,31,-165);dragon.rotation.y=-.28;dragon.scale.setScalar(1.7);scene.add(dragon);
-// Directional rain streaks: paired vertices create short slanted droplets rather than floating dots.
-const rainCount=620,rainPositions=new Float32Array(rainCount*6),rainGeo=new THREE.BufferGeometry();
-for(let i=0;i<rainCount;i++){const k=i*6,x=(Math.random()-.5)*125,y=Math.random()*46,z=-Math.random()*440,len=1.05+Math.random()*1.25;rainPositions[k]=x;rainPositions[k+1]=y;rainPositions[k+2]=z;rainPositions[k+3]=x+.12;rainPositions[k+4]=y-len;rainPositions[k+5]=z-.035;}
+// Camera-local rain particles follow the car; no fake screen-space scanlines.
+const rainCount=720,rainPositions=new Float32Array(rainCount*3),rainGeo=new THREE.BufferGeometry();
+for(let i=0;i<rainCount;i++){const k=i*3;rainPositions[k]=(Math.random()-.5)*42;rainPositions[k+1]=-7+Math.random()*23;rainPositions[k+2]=-4-Math.random()*42;}
 rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
-const rain=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:0xb9ddf2,transparent:true,opacity:.34,depthWrite:false}));
-scene.add(rain);
+const rain=new THREE.Points(rainGeo,new THREE.PointsMaterial({color:0xc7eaff,size:.075,transparent:true,opacity:.28,depthWrite:false,sizeAttenuation:true}));
+camera.add(rain);
 // Fine low mist gives the wet road and distant lamps a little atmospheric depth.
 const mistCount=260,mistPositions=new Float32Array(mistCount*3);
 for(let i=0;i<mistCount;i++){mistPositions[i*3]=(Math.random()-.5)*100;mistPositions[i*3+1]=.12+Math.random()*1.7;mistPositions[i*3+2]=-Math.random()*420;}
@@ -469,7 +468,6 @@ loadTokyoMap(THREE,scene).then(map=>{
   car.position.copy(state.pos);car.rotation.y=state.yaw;
   traffic.forEach((vehicle,i)=>{vehicle.t=.06+i*.07;});
   mapReady=true;startButton.disabled=false;startButton.innerHTML='START ENGINE <span>→</span>';
-  addRealTokyoBuildings(THREE, map).then(count=>{if(count)toast('REAL GLB BUILDINGS LOADED · '+count);}).catch(error=>console.warn('REAL BUILDING ASSETS UNAVAILABLE',error));
   try{plateauTiles=addPlateauCity(THREE,camera,renderer,scene,()=>toast('OFFICIAL PLATEAU TOKYO 3D CITY LOADED'));toast('STREAMING OFFICIAL TOKYO 3D CITY DATA');}catch(error){console.warn('PLATEAU CITY INITIALIZATION FAILED',error);}
   document.querySelector('#modeLabel').textContent='TOKYO / MINATO';
   toast('TOKYO MAP READY · '+map.roadCount+' ROADS · '+map.buildingCount+' BUILDINGS');
@@ -567,6 +565,6 @@ function update(dt){
 }
 const cameraOffsets=[new THREE.Vector3(0,5.6,12.8),new THREE.Vector3(0,2.8,6.8),new THREE.Vector3(0,10.5,18)];
 const clock=new THREE.Clock();
-renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.04);update(dt);updateAudio({speed:state.speed,throttle:down('KeyW','ArrowUp')||touch.gas,drifting:state.drifting,active:state.started&&!state.paused&&!state.studio,gear:Math.max(1,Math.min(6,Math.floor(Math.abs(state.speed)/8)+1))});if(state.studio){const cp=Math.cos(state.studioPitch),sp=Math.sin(state.studioPitch),sy=Math.sin(state.studioYaw),cy=Math.cos(state.studioYaw);const target=car.position.clone().add(new THREE.Vector3(0,1,0));const desired=target.clone().add(new THREE.Vector3(sy*cp*state.studioDistance,sp*state.studioDistance,cy*cp*state.studioDistance));camera.position.lerp(desired,.16);camera.lookAt(target);camera.fov=state.studioFov;camera.updateProjectionMatrix();}else{const offset=cameraOffsets[state.camera].clone().applyAxisAngle(new THREE.Vector3(0,1,0),state.yaw);camera.position.lerp(car.position.clone().add(offset),.12);const look=car.position.clone().add(new THREE.Vector3(0,1.1,0)).add(new THREE.Vector3(-Math.sin(state.yaw),0,-Math.cos(state.yaw)).multiplyScalar(5));camera.lookAt(look);}train.position.x=19+Math.sin(performance.now()*.00018)*1.4;dragon.position.y=31+Math.sin(performance.now()*.00055)*1.5;dragon.rotation.z=Math.sin(performance.now()*.0003)*.045;const rp=rain.geometry.attributes.position;for(let i=0;i<rainCount;i++){const k=i*6;rp.array[k+1]-=.92;rp.array[k+4]-=.92;if(rp.array[k+1]<-1){const x=(Math.random()-.5)*125,y=40+Math.random()*8,z=-Math.random()*440,len=1.05+Math.random()*1.25;rp.array[k]=x;rp.array[k+1]=y;rp.array[k+2]=z;rp.array[k+3]=x+.12;rp.array[k+4]=y-len;rp.array[k+5]=z-.035;}}rp.needsUpdate=true;const mp=roadMist.geometry.attributes.position;for(let i=0;i<mistCount;i++){mp.array[i*3+1]+=.002;if(mp.array[i*3+1]>2){mp.array[i*3+1]=.12;mp.array[i*3+2]=-Math.random()*420;}}mp.needsUpdate=true;updatePlateauCity(plateauTiles,camera,renderer);composer.render();});
+renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.04);update(dt);updateAudio({speed:state.speed,throttle:down('KeyW','ArrowUp')||touch.gas,drifting:state.drifting,active:state.started&&!state.paused&&!state.studio,gear:Math.max(1,Math.min(6,Math.floor(Math.abs(state.speed)/8)+1))});if(state.studio){const cp=Math.cos(state.studioPitch),sp=Math.sin(state.studioPitch),sy=Math.sin(state.studioYaw),cy=Math.cos(state.studioYaw);const target=car.position.clone().add(new THREE.Vector3(0,1,0));const desired=target.clone().add(new THREE.Vector3(sy*cp*state.studioDistance,sp*state.studioDistance,cy*cp*state.studioDistance));camera.position.lerp(desired,.16);camera.lookAt(target);camera.fov=state.studioFov;camera.updateProjectionMatrix();}else{const offset=cameraOffsets[state.camera].clone().applyAxisAngle(new THREE.Vector3(0,1,0),state.yaw);camera.position.lerp(car.position.clone().add(offset),.12);const look=car.position.clone().add(new THREE.Vector3(0,1.1,0)).add(new THREE.Vector3(-Math.sin(state.yaw),0,-Math.cos(state.yaw)).multiplyScalar(5));camera.lookAt(look);}train.position.x=19+Math.sin(performance.now()*.00018)*1.4;dragon.position.y=31+Math.sin(performance.now()*.00055)*1.5;dragon.rotation.z=Math.sin(performance.now()*.0003)*.045;const rp=rain.geometry.attributes.position;for(let i=0;i<rainCount;i++){const k=i*3;rp.array[k+1]-=20*dt;if(rp.array[k+1]<-8){rp.array[k]=(Math.random()-.5)*42;rp.array[k+1]=13+Math.random()*8;rp.array[k+2]=-4-Math.random()*42;}}rp.needsUpdate=true;const mp=roadMist.geometry.attributes.position;for(let i=0;i<mistCount;i++){mp.array[i*3+1]+=.002;if(mp.array[i*3+1]>2){mp.array[i*3+1]=.12;mp.array[i*3+2]=-Math.random()*420;}}mp.needsUpdate=true;updatePlateauCity(plateauTiles,camera,renderer);composer.render();});
 renderer.domElement.addEventListener('pointerdown',e=>{if(!state.studio)return;state.studioDragging=true;state.lastPointerX=e.clientX;state.lastPointerY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);});renderer.domElement.addEventListener('pointermove',e=>{if(!state.studio||!state.studioDragging)return;const dx=e.clientX-state.lastPointerX,dy=e.clientY-state.lastPointerY;state.lastPointerX=e.clientX;state.lastPointerY=e.clientY;state.studioYaw-=dx*.006;state.studioPitch=THREE.MathUtils.clamp(state.studioPitch+dy*.004,-.05,1.15);});renderer.domElement.addEventListener('pointerup',()=>state.studioDragging=false);renderer.domElement.addEventListener('pointercancel',()=>state.studioDragging=false);renderer.domElement.addEventListener('wheel',e=>{if(!state.studio)return;e.preventDefault();state.studioDistance=THREE.MathUtils.clamp(state.studioDistance+e.deltaY*.012,4,24);},{passive:false});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.2));composer.setSize(innerWidth,innerHeight);bloomPass.setSize(innerWidth,innerHeight);});
