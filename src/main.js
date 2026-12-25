@@ -8,7 +8,7 @@ import './style.css';
 import { loadTokyoMap } from './tokyo.js';
 import { addRealTokyoBuildings } from './real-assets.js';
 import { addPlateauCity, updatePlateauCity } from './plateau.js';
-import { startAudio, updateAudio, toggleSound } from './audio.js';
+import { startAudio, updateAudio, toggleSound, playHorn } from './audio.js';
 window.addEventListener('error',e=>{console.error('GAME RUNTIME ERROR',e.error||e.message);let box=document.querySelector('#runtimeError');if(!box){box=document.createElement('div');box.id='runtimeError';document.body.appendChild(box);}box.textContent='GAME ERROR: '+(e.message||'Unknown runtime error');box.style.cssText='position:fixed;z-index:99;left:12px;right:12px;bottom:12px;padding:14px;background:#4a1018;color:white;font:13px monospace;border:1px solid #ff6878';});
 window.addEventListener('unhandledrejection',e=>{console.error('GAME PROMISE ERROR',e.reason);let box=document.querySelector('#runtimeError');if(!box){box=document.createElement('div');box.id='runtimeError';document.body.appendChild(box);}box.textContent='GAME ERROR: '+(e.reason?.message||String(e.reason));box.style.cssText='position:fixed;z-index:99;left:12px;right:12px;bottom:12px;padding:14px;background:#4a1018;color:white;font:13px monospace;border:1px solid #ff6878';});
 
@@ -481,7 +481,7 @@ loadTokyoMap(THREE,scene).then(map=>{
   box.style.cssText='position:fixed;z-index:99;left:12px;right:12px;bottom:12px;padding:14px;background:#4a1018;color:white;font:12px monospace;border:1px solid #ff6878';
 });
 const keys={},touch={left:false,right:false,gas:false,brake:false,handbrake:false};
-addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape')pauseToggle();if(e.code==='KeyM')toggleSound();if(e.code==='KeyC'&&!state.studio)state.camera=(state.camera+1)%3;if(e.code==='KeyP'||e.code==='KeyI')state.studio?exitStudio():enterStudio();if(state.studio){if(e.code==='KeyB')toggleStudioLens();if(e.code==='KeyR')resetStudio();if(e.code==='Equal'||e.code==='NumpadAdd')changeExposure(.1);if(e.code==='Minus'||e.code==='NumpadSubtract')changeExposure(-.1);if(e.code==='KeyH')studioPanel.classList.toggle('minimal');}});
+addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape')pauseToggle();if(e.code==='KeyM')toggleSound();if(e.code==='KeyH'&&state.started&&!state.studio)playHorn();if(e.code==='KeyC'&&!state.studio)state.camera=(state.camera+1)%3;if(e.code==='KeyP'||e.code==='KeyI')state.studio?exitStudio():enterStudio();if(state.studio){if(e.code==='KeyB')toggleStudioLens();if(e.code==='KeyR')resetStudio();if(e.code==='Equal'||e.code==='NumpadAdd')changeExposure(.1);if(e.code==='Minus'||e.code==='NumpadSubtract')changeExposure(-.1);if(e.code==='KeyH')studioPanel.classList.toggle('minimal');}});
 addEventListener('keyup',e=>keys[e.code]=false);
 document.querySelectorAll('[data-control]').forEach(b=>{const k=b.dataset.control;const on=e=>{e.preventDefault();touch[k]=true;},off=e=>{e.preventDefault();touch[k]=false;};b.addEventListener('pointerdown',on);['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,off));});
 let chosen='free';document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{chosen=b.dataset.mode;document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('active',x===b));}));
