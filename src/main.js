@@ -15,8 +15,8 @@ window.addEventListener('unhandledrejection',e=>{console.error('GAME PROMISE ERR
 // suspension/tire-force controller in the physics milestone.
 const mount = document.querySelector('#game');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x101b2b);
-scene.fog = new THREE.FogExp2(0x1c2d40, 0.0026);
+scene.background = new THREE.Color(0x14283a);
+scene.fog = new THREE.FogExp2(0x263c50, 0.0018);
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .1, 700);
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance', preserveDrawingBuffer:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.2));
@@ -24,16 +24,16 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.62;
+renderer.toneMappingExposure = 1.48;
 mount.appendChild(renderer.domElement);
 const composer=new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene,camera));
 const bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.32,.48,.82);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
-const hemiLight = new THREE.HemisphereLight(0xa9c8ed, 0x343746, 1.35); scene.add(hemiLight);
-const ambientLight = new THREE.AmbientLight(0x667b9b,.78); scene.add(ambientLight);
-const moon = new THREE.DirectionalLight(0xc4d9ff, 1.55);
+const hemiLight = new THREE.HemisphereLight(0xb9d8f0, 0x46515b, 1.7); scene.add(hemiLight);
+const ambientLight = new THREE.AmbientLight(0x829bb4,1.0); scene.add(ambientLight);
+const moon = new THREE.DirectionalLight(0xc4d9ff, 1.35);
 moon.position.set(-35, 55, 30); moon.castShadow = true;
 moon.shadow.mapSize.set(1024,1024); scene.add(moon);
 const material = (c,r=.8,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
@@ -196,10 +196,10 @@ for(let side of [-1,1]){
 for(let i=0;i<7;i++){const seg=new THREE.Mesh(new THREE.ConeGeometry(.52-i*.045,2.25,8),dragonBody);seg.rotation.z=Math.PI/2;seg.position.set(5+i*1.55,-.1,0);dragon.add(seg);}
 dragon.position.set(0,31,-165);dragon.rotation.y=-.28;dragon.scale.setScalar(1.7);scene.add(dragon);
 // Camera-local rain particles follow the car; no fake screen-space scanlines.
-const rainCount=720,rainPositions=new Float32Array(rainCount*3),rainGeo=new THREE.BufferGeometry();
-for(let i=0;i<rainCount;i++){const k=i*3;rainPositions[k]=(Math.random()-.5)*42;rainPositions[k+1]=-7+Math.random()*23;rainPositions[k+2]=-4-Math.random()*42;}
+const rainCount=560,rainPositions=new Float32Array(rainCount*6),rainGeo=new THREE.BufferGeometry();
+for(let i=0;i<rainCount;i++){const k=i*6,x=(Math.random()-.5)*48,y=-7+Math.random()*24,z=-4-Math.random()*48,streak=.48+Math.random()*.42;rainPositions[k]=x;rainPositions[k+1]=y;rainPositions[k+2]=z;rainPositions[k+3]=x-.10;rainPositions[k+4]=y-streak;rainPositions[k+5]=z+.04;}
 rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
-const rain=new THREE.Points(rainGeo,new THREE.PointsMaterial({color:0xc7eaff,size:.075,transparent:true,opacity:.28,depthWrite:false,sizeAttenuation:true}));
+const rain=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:0xc7eaff,transparent:true,opacity:.34,depthWrite:false}));
 camera.add(rain);
 // Fine low mist gives the wet road and distant lamps a little atmospheric depth.
 const mistCount=260,mistPositions=new Float32Array(mistCount*3);
@@ -453,6 +453,12 @@ car.position.copy(state.pos);
 let mapReady=false;
 let plateauTiles=null;
 let tokyoRoadSegments=[];
+const roadCellSize=120;
+let roadSegmentGrid=new Map();
+function indexRoadSegments(segments){
+ roadSegmentGrid=new Map();
+ for(const seg of segments){const cx=Math.floor((seg.a.x+seg.b.x)*.5/roadCellSize),cz=Math.floor((seg.a.z+seg.b.z)*.5/roadCellSize),key=cx+','+cz;let bucket=roadSegmentGrid.get(key);if(!bucket){bucket=[];roadSegmentGrid.set(key,bucket);}bucket.push(seg);}
+}
 const startButton=document.querySelector('#startBtn');
 startButton.disabled=true;
 startButton.innerHTML='LOADING REAL TOKYO MAP <span>…</span>';
@@ -462,6 +468,7 @@ loadTokyoMap(THREE,scene).then(map=>{
   track=new THREE.CatmullRomCurve3(map.routePoints,false,'centripetal',.5);
   length=track.getLength();
   tokyoRoadSegments=map.roadSegments;
+  indexRoadSegments(tokyoRoadSegments);
   state.pos=track.getPointAt(.012);
   const initialFrame=frame(.012);
   state.yaw=Math.atan2(-initialFrame.tan.x,-initialFrame.tan.z);
@@ -497,7 +504,7 @@ document.querySelector('#startBtn').addEventListener('click',()=>{try{start();}c
 document.querySelector('#exitBtn').onclick=()=>{state.started=false;state.paused=true;pause.classList.add('hidden');hud.classList.add('hidden');intro.classList.remove('hidden');};
 const down=(...codes)=>codes.some(c=>keys[c]);
 function nearestOnTrack(pos){let best={d:Infinity,t:0,p:null};for(let i=0;i<=220;i++){const t=i/220,p=track.getPointAt(t),d=p.distanceTo(pos);if(d<best.d)best={d,t,p};}return best;}
-function nearestOnRoadNetwork(pos){let best={d:Infinity,p:null,halfWidth:2.5};for(const seg of tokyoRoadSegments){const dx=seg.b.x-seg.a.x,dz=seg.b.z-seg.a.z,l2=dx*dx+dz*dz;if(l2<.001)continue;const u=THREE.MathUtils.clamp(((pos.x-seg.a.x)*dx+(pos.z-seg.a.z)*dz)/l2,0,1);const p=new THREE.Vector3(seg.a.x+dx*u,0,seg.a.z+dz*u);const d=p.distanceTo(pos);if(d<best.d)best={d,p,halfWidth:seg.halfWidth};}return best;}
+function nearestOnRoadNetwork(pos){let best={d:Infinity,p:null,halfWidth:2.5};const cx=Math.floor(pos.x/roadCellSize),cz=Math.floor(pos.z/roadCellSize);for(let ox=-1;ox<=1;ox++)for(let oz=-1;oz<=1;oz++){const bucket=roadSegmentGrid.get((cx+ox)+','+(cz+oz));if(!bucket)continue;for(const seg of bucket){const dx=seg.b.x-seg.a.x,dz=seg.b.z-seg.a.z,l2=dx*dx+dz*dz;if(l2<.001)continue;const u=THREE.MathUtils.clamp(((pos.x-seg.a.x)*dx+(pos.z-seg.a.z)*dz)/l2,0,1);const p=new THREE.Vector3(seg.a.x+dx*u,0,seg.a.z+dz*u);const d=p.distanceTo(pos);if(d<best.d)best={d,p,halfWidth:seg.halfWidth};}}return best;}
 function update(dt){
  if(!state.started||state.paused)return;
  state.elapsed+=dt;
@@ -565,6 +572,6 @@ function update(dt){
 }
 const cameraOffsets=[new THREE.Vector3(0,5.6,12.8),new THREE.Vector3(0,2.8,6.8),new THREE.Vector3(0,10.5,18)];
 const clock=new THREE.Clock();
-renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.04);update(dt);updateAudio({speed:state.speed,throttle:down('KeyW','ArrowUp')||touch.gas,drifting:state.drifting,active:state.started&&!state.paused&&!state.studio,gear:Math.max(1,Math.min(6,Math.floor(Math.abs(state.speed)/8)+1))});if(state.studio){const cp=Math.cos(state.studioPitch),sp=Math.sin(state.studioPitch),sy=Math.sin(state.studioYaw),cy=Math.cos(state.studioYaw);const target=car.position.clone().add(new THREE.Vector3(0,1,0));const desired=target.clone().add(new THREE.Vector3(sy*cp*state.studioDistance,sp*state.studioDistance,cy*cp*state.studioDistance));camera.position.lerp(desired,.16);camera.lookAt(target);camera.fov=state.studioFov;camera.updateProjectionMatrix();}else{const offset=cameraOffsets[state.camera].clone().applyAxisAngle(new THREE.Vector3(0,1,0),state.yaw);camera.position.lerp(car.position.clone().add(offset),.12);const look=car.position.clone().add(new THREE.Vector3(0,1.1,0)).add(new THREE.Vector3(-Math.sin(state.yaw),0,-Math.cos(state.yaw)).multiplyScalar(5));camera.lookAt(look);}train.position.x=19+Math.sin(performance.now()*.00018)*1.4;dragon.position.y=31+Math.sin(performance.now()*.00055)*1.5;dragon.rotation.z=Math.sin(performance.now()*.0003)*.045;const rp=rain.geometry.attributes.position;for(let i=0;i<rainCount;i++){const k=i*3;rp.array[k+1]-=20*dt;if(rp.array[k+1]<-8){rp.array[k]=(Math.random()-.5)*42;rp.array[k+1]=13+Math.random()*8;rp.array[k+2]=-4-Math.random()*42;}}rp.needsUpdate=true;const mp=roadMist.geometry.attributes.position;for(let i=0;i<mistCount;i++){mp.array[i*3+1]+=.002;if(mp.array[i*3+1]>2){mp.array[i*3+1]=.12;mp.array[i*3+2]=-Math.random()*420;}}mp.needsUpdate=true;updatePlateauCity(plateauTiles,camera,renderer);composer.render();});
+renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.04);update(dt);updateAudio({speed:state.speed,throttle:down('KeyW','ArrowUp')||touch.gas,drifting:state.drifting,active:state.started&&!state.paused&&!state.studio,gear:Math.max(1,Math.min(6,Math.floor(Math.abs(state.speed)/8)+1))});if(state.studio){const cp=Math.cos(state.studioPitch),sp=Math.sin(state.studioPitch),sy=Math.sin(state.studioYaw),cy=Math.cos(state.studioYaw);const target=car.position.clone().add(new THREE.Vector3(0,1,0));const desired=target.clone().add(new THREE.Vector3(sy*cp*state.studioDistance,sp*state.studioDistance,cy*cp*state.studioDistance));camera.position.lerp(desired,.16);camera.lookAt(target);camera.fov=state.studioFov;camera.updateProjectionMatrix();}else{const offset=cameraOffsets[state.camera].clone().applyAxisAngle(new THREE.Vector3(0,1,0),state.yaw);camera.position.lerp(car.position.clone().add(offset),.12);const look=car.position.clone().add(new THREE.Vector3(0,1.1,0)).add(new THREE.Vector3(-Math.sin(state.yaw),0,-Math.cos(state.yaw)).multiplyScalar(5));camera.lookAt(look);}train.position.x=19+Math.sin(performance.now()*.00018)*1.4;dragon.position.y=31+Math.sin(performance.now()*.00055)*1.5;dragon.rotation.z=Math.sin(performance.now()*.0003)*.045;const rp=rain.geometry.attributes.position;for(let i=0;i<rainCount;i++){const k=i*6;rp.array[k+1]-=24*dt;rp.array[k+4]-=24*dt;if(rp.array[k+4]<-8){const x=(Math.random()-.5)*48,y=14+Math.random()*9,z=-4-Math.random()*48,streak=.48+Math.random()*.42;rp.array[k]=x;rp.array[k+1]=y;rp.array[k+2]=z;rp.array[k+3]=x-.10;rp.array[k+4]=y-streak;rp.array[k+5]=z+.04;}}rp.needsUpdate=true;const mp=roadMist.geometry.attributes.position;for(let i=0;i<mistCount;i++){mp.array[i*3+1]+=.002;if(mp.array[i*3+1]>2){mp.array[i*3+1]=.12;mp.array[i*3+2]=-Math.random()*420;}}mp.needsUpdate=true;updatePlateauCity(plateauTiles,camera,renderer);composer.render();});
 renderer.domElement.addEventListener('pointerdown',e=>{if(!state.studio)return;state.studioDragging=true;state.lastPointerX=e.clientX;state.lastPointerY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);});renderer.domElement.addEventListener('pointermove',e=>{if(!state.studio||!state.studioDragging)return;const dx=e.clientX-state.lastPointerX,dy=e.clientY-state.lastPointerY;state.lastPointerX=e.clientX;state.lastPointerY=e.clientY;state.studioYaw-=dx*.006;state.studioPitch=THREE.MathUtils.clamp(state.studioPitch+dy*.004,-.05,1.15);});renderer.domElement.addEventListener('pointerup',()=>state.studioDragging=false);renderer.domElement.addEventListener('pointercancel',()=>state.studioDragging=false);renderer.domElement.addEventListener('wheel',e=>{if(!state.studio)return;e.preventDefault();state.studioDistance=THREE.MathUtils.clamp(state.studioDistance+e.deltaY*.012,4,24);},{passive:false});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.2));composer.setSize(innerWidth,innerHeight);bloomPass.setSize(innerWidth,innerHeight);});
