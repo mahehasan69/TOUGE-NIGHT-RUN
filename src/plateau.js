@@ -66,7 +66,7 @@ export function addPlateauCity(THREE, camera, renderer, scene, onFirstTile = () 
     // Begin the first request now; subsequent requests are driven per frame.
     camera.updateMatrixWorld();
     tiles.update();
-  });
+  return tiles;
 }
 
 export function updatePlateauCity(tiles, camera, renderer) {
