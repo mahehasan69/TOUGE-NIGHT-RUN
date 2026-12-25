@@ -10,55 +10,45 @@ const project = (lat, lon) => {
 };
 
 async function fetchOSM() {
-  // Split the Minato extract into small tiles. A single large Overpass query
-  // often times out when it includes both roads, buildings and node recursion.
   const bounds = [
     [35.645, 139.727, 35.6595, 139.7465],
     [35.645, 139.7465, 35.6595, 139.766],
     [35.6595, 139.727, 35.674, 139.7465],
     [35.6595, 139.7465, 35.674, 139.766]
   ];
-  const endpoints = [
-    '/api/tokyo',
-    'https://overpass.kumi.systems/api/interpreter',
-    'https://overpass-api.de/api/interpreter',
-    'https://overpass.nchc.org.tw/api/interpreter'
-  ];
-  const collected = new Map();
-  let lastError;
-  for (let tileIndex = 0; tileIndex < bounds.length; tileIndex++) {
-    const bbox = bounds[tileIndex].join(',');
-    const query = `[out:json][timeout:20];(
+
+  // Try the same-origin proxy once per tile, in parallel. Never hold the
+  // player at a loading screen for multiple slow public Overpass servers.
+  const tiles = await Promise.all(bounds.map(async (boundsForTile, tileIndex) => {
+    const bbox = boundsForTile.join(',');
+    const query = `[out:json][timeout:12];(
       way["highway"~"motorway|trunk|primary|secondary|tertiary|residential|unclassified|service|living_street|motorway_link|trunk_link|primary_link"](${bbox});
       way["building"](${bbox});
     );out body;>;out skel qt;`;
-    const body = 'data=' + encodeURIComponent(query);
-    let tileLoaded = false;
-    for (let attempt = 0; attempt < endpoints.length && !tileLoaded; attempt++) {
-      const endpoint = endpoints[attempt];
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 28000);
-      try {
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-          body,
-          signal: controller.signal
-        });
-        if (!response.ok) throw new Error('HTTP ' + response.status + ' from ' + (endpoint.startsWith('/') ? 'same-origin map proxy' : new URL(endpoint).hostname));
-        const data = await response.json();
-        if (!data.elements?.length) throw new Error('Empty map tile ' + (tileIndex + 1));
-        for (const element of data.elements) collected.set(element.type + '/' + element.id, element);
-        tileLoaded = true;
-      } catch (error) {
-        lastError = error?.name === 'AbortError'
-          ? new Error('Map tile ' + (tileIndex + 1) + ' timed out')
-          : error;
-      } finally {
-        clearTimeout(timeout);
-      }
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8500);
+    try {
+      const response = await fetch('/api/tokyo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        body: 'data=' + encodeURIComponent(query),
+        signal: controller.signal
+      });
+      if (!response.ok) throw new Error('Map proxy HTTP ' + response.status);
+      const data = await response.json();
+      if (!data.elements?.length) throw new Error('Empty map tile ' + (tileIndex + 1));
+      return data.elements;
+    } catch (error) {
+      if (error?.name === 'AbortError') throw new Error('Live Tokyo map timed out; loading built-in city map');
+      throw error;
+    } finally {
+      clearTimeout(timeout);
     }
-    if (!tileLoaded) throw new Error('Tokyo map tile ' + (tileIndex + 1) + ' failed after trying backup servers: ' + (lastError?.message || 'network error'));
+  }));
+
+  const collected = new Map();
+  for (const elements of tiles) {
+    for (const element of elements) collected.set(element.type + '/' + element.id, element);
   }
   return { elements: [...collected.values()] };
 }
