@@ -457,7 +457,18 @@ const roadCellSize=120;
 let roadSegmentGrid=new Map();
 function indexRoadSegments(segments){
  roadSegmentGrid=new Map();
- for(const seg of segments){const cx=Math.floor((seg.a.x+seg.b.x)*.5/roadCellSize),cz=Math.floor((seg.a.z+seg.b.z)*.5/roadCellSize),key=cx+','+cz;let bucket=roadSegmentGrid.get(key);if(!bucket){bucket=[];roadSegmentGrid.set(key,bucket);}bucket.push(seg);}
+ // Long OSM ways can span several cells. Index each segment along its length,
+ // not just at its midpoint, or the car can lose road contact at high speed.
+ for(const seg of segments){
+  const dx=seg.b.x-seg.a.x,dz=seg.b.z-seg.a.z;
+  const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/(roadCellSize*.4)));
+  const occupied=new Set();
+  for(let i=0;i<=steps;i++){
+   const u=i/steps,cx=Math.floor((seg.a.x+dx*u)/roadCellSize),cz=Math.floor((seg.a.z+dz*u)/roadCellSize),key=cx+','+cz;
+   if(occupied.has(key))continue;occupied.add(key);
+   let bucket=roadSegmentGrid.get(key);if(!bucket){bucket=[];roadSegmentGrid.set(key,bucket);}bucket.push(seg);
+  }
+ }
 }
 const startButton=document.querySelector('#startBtn');
 startButton.disabled=true;
@@ -504,7 +515,7 @@ document.querySelector('#startBtn').addEventListener('click',()=>{try{start();}c
 document.querySelector('#exitBtn').onclick=()=>{state.started=false;state.paused=true;pause.classList.add('hidden');hud.classList.add('hidden');intro.classList.remove('hidden');};
 const down=(...codes)=>codes.some(c=>keys[c]);
 function nearestOnTrack(pos){let best={d:Infinity,t:0,p:null};for(let i=0;i<=220;i++){const t=i/220,p=track.getPointAt(t),d=p.distanceTo(pos);if(d<best.d)best={d,t,p};}return best;}
-function nearestOnRoadNetwork(pos){let best={d:Infinity,p:null,halfWidth:2.5};const cx=Math.floor(pos.x/roadCellSize),cz=Math.floor(pos.z/roadCellSize);for(let ox=-1;ox<=1;ox++)for(let oz=-1;oz<=1;oz++){const bucket=roadSegmentGrid.get((cx+ox)+','+(cz+oz));if(!bucket)continue;for(const seg of bucket){const dx=seg.b.x-seg.a.x,dz=seg.b.z-seg.a.z,l2=dx*dx+dz*dz;if(l2<.001)continue;const u=THREE.MathUtils.clamp(((pos.x-seg.a.x)*dx+(pos.z-seg.a.z)*dz)/l2,0,1);const p=new THREE.Vector3(seg.a.x+dx*u,0,seg.a.z+dz*u);const d=p.distanceTo(pos);if(d<best.d)best={d,p,halfWidth:seg.halfWidth};}}return best;}
+function nearestOnRoadNetwork(pos){let best={d:Infinity,p:null,halfWidth:2.5};const cx=Math.floor(pos.x/roadCellSize),cz=Math.floor(pos.z/roadCellSize),visited=new Set();for(let ox=-1;ox<=1;ox++)for(let oz=-1;oz<=1;oz++){const bucket=roadSegmentGrid.get((cx+ox)+','+(cz+oz));if(!bucket)continue;for(const seg of bucket){if(visited.has(seg))continue;visited.add(seg);const dx=seg.b.x-seg.a.x,dz=seg.b.z-seg.a.z,l2=dx*dx+dz*dz;if(l2<.001)continue;const u=THREE.MathUtils.clamp(((pos.x-seg.a.x)*dx+(pos.z-seg.a.z)*dz)/l2,0,1);const p=new THREE.Vector3(seg.a.x+dx*u,0,seg.a.z+dz*u);const d=p.distanceTo(pos);if(d<best.d)best={d,p,halfWidth:seg.halfWidth};}}return best;}
 function update(dt){
  if(!state.started||state.paused)return;
  state.elapsed+=dt;
