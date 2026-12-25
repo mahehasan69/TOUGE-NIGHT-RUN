@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { TilesRenderer } from '3d-tiles-renderer/three';
 
 // Official Project PLATEAU 3D Tiles: Minato-ku (13103), building LOD2.
@@ -21,8 +22,7 @@ function geodeticToECEF(latDeg, lonDeg, height = 0) {
   };
 }
 
-export function addPlateauCity(THREE, camera, renderer, scene) {
-  return new Promise((resolve, reject) => {
+export function addPlateauCity(THREE, camera, renderer, scene, onFirstTile = () => {}) {
     const tiles = new TilesRenderer(MINATO_TILESET);
     const origin = geodeticToECEF(ORIGIN.lat, ORIGIN.lon, ORIGIN.height);
     const { lat, lon } = origin;
@@ -52,31 +52,15 @@ export function addPlateauCity(THREE, camera, renderer, scene) {
     tiles.lruCache.minSize = 24;
     tiles.fetchOptions = { mode: 'cors' };
 
-    let settled = false;
-    let loaded = 0;
-    const timeout = setTimeout(() => {
-      if (!settled && loaded === 0) {
-        settled = true;
-        // Keep the renderer alive: a slow first tile can still arrive later.
-        reject(new Error('PLATEAU tiles are taking longer than expected'));
-      }
-    }, 18000);
-
+    let firstTileLoaded = false;
     tiles.addEventListener('load-model', () => {
-      loaded++;
-      if (!settled) {
-        settled = true;
-        clearTimeout(timeout);
-        resolve(tiles);
+      if (!firstTileLoaded) {
+        firstTileLoaded = true;
+        onFirstTile();
       }
     });
     tiles.addEventListener('load-error', event => {
       console.warn('PLATEAU tile load error', event);
-      if (!settled && loaded === 0) {
-        settled = true;
-        clearTimeout(timeout);
-        reject(new Error('PLATEAU Minato 3D tiles could not be loaded'));
-      }
     });
 
     // Begin the first request now; subsequent requests are driven per frame.
