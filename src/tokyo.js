@@ -77,6 +77,45 @@ function addRoad(THREE, group, coords, width, kind) {
   }
 }
 
+function createFacadeTextures(THREE) {
+  const palette = ['#59616a','#6b6b68','#454f5b','#77746e','#525b62','#8a8278'];
+  return palette.map((base, variant) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = base; ctx.fillRect(0, 0, 512, 512);
+    // Concrete panel seams and subtle weathering.
+    for (let y = 0; y < 512; y += 64) {
+      ctx.fillStyle = 'rgba(8,13,19,.22)'; ctx.fillRect(0, y, 512, 3);
+      for (let x = 0; x < 512; x += 128) {
+        ctx.fillStyle = 'rgba(255,255,255,.035)'; ctx.fillRect(x, y + 4, 2, 58);
+      }
+    }
+    const cols = variant % 2 ? 7 : 6, rows = variant > 3 ? 9 : 8;
+    const cellW = 512 / cols, cellH = 512 / rows;
+    for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) {
+      const x = col * cellW + cellW * .19, y = row * cellH + cellH * .17;
+      const w = cellW * .62, h = cellH * .56;
+      ctx.fillStyle = '#17242d'; ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
+      ctx.fillStyle = (row * 13 + col * 7 + variant * 11) % 9 === 0 ? '#f4c98a' : '#8ea8b5';
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = 'rgba(10,21,30,.55)'; ctx.fillRect(x + w * .48, y, 2, h);
+      ctx.fillStyle = 'rgba(255,255,255,.24)'; ctx.fillRect(x, y, w, 2);
+      ctx.fillStyle = '#39434a'; ctx.fillRect(x - 4, y + h + 2, w + 8, 3);
+    }
+    // Occasional balcony rails create a more layered urban facade.
+    if (variant % 2 === 0) for (let row = 1; row < rows; row += 2) {
+      ctx.strokeStyle = 'rgba(20,27,32,.9)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(0, row * cellH + 8); ctx.lineTo(512, row * cellH + 8); ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 4;
+    return tex;
+  });
+}
+
 function addBuilding(THREE, coords, tags, index) {
   if (coords.length < 4) return;
   const shape = new THREE.Shape();
@@ -172,6 +211,7 @@ function buildBuiltInTokyoMap(THREE, scene, reason) {
   }
 
   const facade = [0x414b56,0x59616a,0x4b555e,0x66645f,0x343f4b,0x77736b,0x46515a];
+  const facadeTextures = createFacadeTextures(THREE);
   const windowMat = new THREE.MeshStandardMaterial({ color: 0x9eb7c7, emissive: 0x263f50, emissiveIntensity: .55, roughness: .32, metalness: .22 });
   const litWindow = new THREE.MeshBasicMaterial({ color: 0xffc879 });
   let buildingCount = 0;
@@ -186,7 +226,7 @@ function buildBuiltInTokyoMap(THREE, scene, reason) {
         const h = 12 + Math.random() * 70;
         const building = new THREE.Group();
         building.position.set(x, 0, z);
-        const shell = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: facade[buildingCount % facade.length], roughness: .78, metalness: .16 }));
+        const shell = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: facade[buildingCount % facade.length], map: facadeTextures[buildingCount % facadeTextures.length], roughness: .78, metalness: .12 }));
         shell.position.y = h / 2;
         shell.castShadow = true; shell.receiveShadow = true; building.add(shell);
         const roof = new THREE.Mesh(new THREE.BoxGeometry(w * .72, 1.5, d * .72), roadMat);
@@ -256,7 +296,9 @@ export async function loadTokyoMap(THREE, scene) {
     if (coords.length >= 4) { const result = addBuilding(THREE, coords, way.tags || {}, buildingIndex++); if (result) buildingGeometries[result.paletteIndex].push(result.geo); }
   }
   const buildingPalette = [0x59616a,0x6b6b68,0x454f5b,0x77746e,0x525b62,0x8a8278];
-  buildingGeometries.forEach((geometries, i) => { if (!geometries.length) return; const merged = mergeGeometries(geometries, false); if (!merged) return; const mesh = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ color: buildingPalette[i], roughness: .88, metalness: .12 })); mesh.receiveShadow = true; group.add(mesh); });
+  const facadeTextures = createFacadeTextures(THREE);
+  const roofMaterial = new THREE.MeshStandardMaterial({ color: 0x343a40, roughness: .94, metalness: .04 });
+  buildingGeometries.forEach((geometries, i) => { if (!geometries.length) return; const merged = mergeGeometries(geometries, true); if (!merged) return; const mesh = new THREE.Mesh(merged, [new THREE.MeshStandardMaterial({ color: buildingPalette[i], map: facadeTextures[i], roughness: .86, metalness: .08 }), roofMaterial]); mesh.receiveShadow = true; mesh.castShadow = true; group.add(mesh); });
   // Start the guided driving route on the longest mapped arterial near Tokyo Tower.
   roadWays.sort((a,b) => b.score - a.score);
   const origin = project(CENTER.lat, CENTER.lon);
