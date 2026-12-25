@@ -1,5 +1,5 @@
 let ctx, master, engineGain, engineFilter, engineOsc, engineHarmonic, engineSub;
-let windGain, windFilter, windSource, tireGain, tireOsc, tireNoiseGain, tireNoiseSource;
+let windGain, windFilter, windSource, tireGain, tireOsc, tireNoiseGain, tireNoiseSource, roadGain, roadFilter, rainGain, hornButton;
 let muted = false, lastGear = 1, started = false, soundButton;
 
 function smooth(param, value, time = 0.12) {
@@ -107,6 +107,29 @@ function buildAudio() {
   tireFilter.connect(tireGain).connect(master);
   tireOsc.start(); tireNoiseSource.start();
 
+  // Wet-road rumble and light rain ambience keep the cockpit from sounding empty.
+  roadGain = ctx.createGain();
+  roadGain.gain.value = 0;
+  roadFilter = ctx.createBiquadFilter();
+  roadFilter.type = 'bandpass';
+  roadFilter.frequency.value = 180;
+  const roadNoise = ctx.createBufferSource();
+  roadNoise.buffer = makeNoise(ctx);
+  roadNoise.loop = true;
+  roadNoise.connect(roadFilter).connect(roadGain).connect(master);
+  roadNoise.start();
+
+  rainGain = ctx.createGain();
+  rainGain.gain.value = 0.018;
+  const rainFilter = ctx.createBiquadFilter();
+  rainFilter.type = 'highpass';
+  rainFilter.frequency.value = 2600;
+  const rainNoise = ctx.createBufferSource();
+  rainNoise.buffer = makeNoise(ctx);
+  rainNoise.loop = true;
+  rainNoise.connect(rainFilter).connect(rainGain).connect(master);
+  rainNoise.start();
+
   soundButton = document.createElement('button');
   soundButton.type = 'button';
   soundButton.id = 'soundToggle';
@@ -114,6 +137,13 @@ function buildAudio() {
   soundButton.style.cssText = 'position:fixed;right:14px;top:14px;z-index:30;padding:9px 12px;border:1px solid #65d9e688;border-radius:8px;background:#07131ddd;color:#dffaff;font:700 10px system-ui;letter-spacing:1px;backdrop-filter:blur(8px)';
   soundButton.addEventListener('click', toggleSound);
   document.body.appendChild(soundButton);
+  hornButton = document.createElement('button');
+  hornButton.type = 'button';
+  hornButton.id = 'hornButton';
+  hornButton.textContent = 'HORN';
+  hornButton.style.cssText = 'position:fixed;right:14px;top:58px;z-index:30;padding:9px 15px;border:1px solid #65d9e688;border-radius:8px;background:#07131ddd;color:#dffaff;font:800 10px system-ui;letter-spacing:1px;backdrop-filter:blur(8px);touch-action:none';
+  hornButton.addEventListener('pointerdown', e => { e.preventDefault(); playHorn(); });
+  document.body.appendChild(hornButton);
 }
 
 export async function startAudio() {
@@ -139,6 +169,9 @@ export function updateAudio({ speed = 0, throttle = false, drifting = false, act
   smooth(engineGain.gain, active ? (0.16 + speedRatio * 0.2 + (throttle ? 0.09 : 0)) : 0, 0.18);
   smooth(windGain.gain, active ? speedRatio * 0.17 : 0, 0.22);
   smooth(windFilter.frequency, 350 + speedRatio * 2100, 0.18);
+  smooth(roadGain.gain, active ? 0.018 + speedRatio * 0.11 : 0, 0.2);
+  smooth(roadFilter.frequency, 110 + speedRatio * 460, 0.2);
+  smooth(rainGain.gain, active ? 0.018 : 0, 0.3);
   smooth(tireGain.gain, active && drifting ? 0.11 + speedRatio * 0.13 : 0, 0.08);
   smooth(tireOsc.frequency, 1050 + speedRatio * 900, 0.1);
   if (gear !== lastGear && active && speedRatio > 0.04) {
@@ -155,6 +188,24 @@ export function updateAudio({ speed = 0, throttle = false, drifting = false, act
     pop.start(now); pop.stop(now + 0.18);
   }
   lastGear = gear;
+}
+
+export function playHorn() {
+  if (!ctx || ctx.state !== 'running' || muted) return;
+  const now = ctx.currentTime;
+  for (const [frequency, level] of [[392, 0.11], [494, 0.085]]) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    osc.type = 'sawtooth'; osc.frequency.value = frequency;
+    filter.type = 'lowpass'; filter.frequency.value = 1500;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(level, now + 0.025);
+    gain.gain.setValueAtTime(level, now + 0.24);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+    osc.connect(filter).connect(gain).connect(master);
+    osc.start(now); osc.stop(now + 0.44);
+  }
 }
 
 export function toggleSound() {
