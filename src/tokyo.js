@@ -174,7 +174,7 @@ function buildBuiltInTokyoMap(THREE, scene, reason) {
   group.name = 'BUILT_IN_TOKYO_MINATO';
   const roadSegments = [];
   const roadMat = new THREE.MeshStandardMaterial({ color: 0x303943, roughness: .88, metalness: .04 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(5200, 5200), new THREE.MeshStandardMaterial({ color: 0x202a2e, roughness: .96 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(11200, 11200), new THREE.MeshStandardMaterial({ color: 0x202a2e, roughness: .96 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -.18;
   ground.receiveShadow = true;
@@ -189,18 +189,18 @@ function buildBuiltInTokyoMap(THREE, scene, reason) {
 
   // A deterministic, always-available Minato-inspired street grid.
   // Main avenues are wider; local streets form connected city blocks.
-  const avenueX = Array.from({ length: 23 }, (_, i) => (i - 11) * 180);
+  const avenueX = Array.from({ length: 57 }, (_, i) => (i - 28) * 180);
   const avenueZ = Array.from({ length: 23 }, (_, i) => (i - 11) * 180);
   for (let i = 0; i < avenueX.length; i++) {
     const x = avenueX[i] + (i % 2 ? 9 : -7);
     const coords = [];
-    for (let z = -2220; z <= 2220; z += 34) coords.push(new THREE.Vector3(x + Math.sin(z / 145) * 5, 0, z));
+    for (let z = -5400; z <= 5400; z += 34) coords.push(new THREE.Vector3(x + Math.sin(z / 145) * 5, 0, z));
     addStreet(coords, i === 3 ? 17 : (i % 3 === 0 ? 13 : 9), i === 3 ? 'primary' : 'secondary');
   }
   for (let i = 0; i < avenueZ.length; i++) {
     const z = avenueZ[i] + (i % 2 ? -8 : 6);
     const coords = [];
-    for (let x = -2220; x <= 2220; x += 34) coords.push(new THREE.Vector3(x, 0, z + Math.sin(x / 170) * 4));
+    for (let x = -5400; x <= 5400; x += 34) coords.push(new THREE.Vector3(x, 0, z + Math.sin(x / 170) * 4));
     addStreet(coords, i === 3 ? 16 : (i % 3 === 0 ? 12 : 8), i === 3 ? 'primary' : 'secondary');
   }
 
@@ -251,7 +251,7 @@ function buildBuiltInTokyoMap(THREE, scene, reason) {
   // Landmark and a continuous avenue route that always has a valid spawn.
   addTokyoTower(THREE, group);
   const routePoints = [];
-  for (let x = -2180; x <= 2180; x += 38) {
+  for (let x = -5000; x <= 5000; x += 38) {
     routePoints.push(new THREE.Vector3(x, 0, 72 + Math.sin(x / 170) * 4));
   }
   const route = routePoints;
