@@ -10,23 +10,27 @@ const project = (lat, lon) => {
 };
 
 async function fetchOSM() {
-  const bounds = [
-    [35.645, 139.727, 35.6595, 139.7465],
-    [35.645, 139.7465, 35.6595, 139.766],
-    [35.6595, 139.727, 35.674, 139.7465],
-    [35.6595, 139.7465, 35.674, 139.766]
-  ];
+  // A 3x3 set of overlapping-size tiles gives the drivable district
+  // enough connected streets to explore beyond the immediate Tokyo Tower blocks.
+  const latCuts = [35.632, 35.6497, 35.6673, 35.685];
+  const lonCuts = [139.711, 139.7337, 139.7563, 139.779];
+  const bounds = [];
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 3; col++) {
+      bounds.push([latCuts[row], lonCuts[col], latCuts[row + 1], lonCuts[col + 1]]);
+    }
+  }
 
   // Try the same-origin proxy once per tile, in parallel. Never hold the
   // player at a loading screen for multiple slow public Overpass servers.
   const tiles = await Promise.all(bounds.map(async (boundsForTile, tileIndex) => {
     const bbox = boundsForTile.join(',');
-    const query = `[out:json][timeout:12];(
+    const query = `[out:json][timeout:18];(
       way["highway"~"motorway|trunk|primary|secondary|tertiary|residential|unclassified|service|living_street|motorway_link|trunk_link|primary_link"](${bbox});
       way["building"](${bbox});
     );out body;>;out skel qt;`;
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8500);
+    const timeout = setTimeout(() => controller.abort(), 14000);
     try {
       const response = await fetch('/api/tokyo', {
         method: 'POST',
@@ -170,7 +174,7 @@ function buildBuiltInTokyoMap(THREE, scene, reason) {
   group.name = 'BUILT_IN_TOKYO_MINATO';
   const roadSegments = [];
   const roadMat = new THREE.MeshStandardMaterial({ color: 0x303943, roughness: .88, metalness: .04 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200), new THREE.MeshStandardMaterial({ color: 0x202a2e, roughness: .96 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(5200, 5200), new THREE.MeshStandardMaterial({ color: 0x202a2e, roughness: .96 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -.18;
   ground.receiveShadow = true;
@@ -185,24 +189,24 @@ function buildBuiltInTokyoMap(THREE, scene, reason) {
 
   // A deterministic, always-available Minato-inspired street grid.
   // Main avenues are wider; local streets form connected city blocks.
-  const avenueX = [-1080, -900, -720, -540, -360, -180, 0, 180, 360, 540, 720, 900, 1080];
-  const avenueZ = [-1080, -900, -720, -540, -360, -180, 0, 180, 360, 540, 720, 900, 1080];
+  const avenueX = Array.from({ length: 23 }, (_, i) => (i - 11) * 180);
+  const avenueZ = Array.from({ length: 23 }, (_, i) => (i - 11) * 180);
   for (let i = 0; i < avenueX.length; i++) {
     const x = avenueX[i] + (i % 2 ? 9 : -7);
     const coords = [];
-    for (let z = -1320; z <= 1320; z += 34) coords.push(new THREE.Vector3(x + Math.sin(z / 145) * 5, 0, z));
+    for (let z = -2220; z <= 2220; z += 34) coords.push(new THREE.Vector3(x + Math.sin(z / 145) * 5, 0, z));
     addStreet(coords, i === 3 ? 17 : (i % 3 === 0 ? 13 : 9), i === 3 ? 'primary' : 'secondary');
   }
   for (let i = 0; i < avenueZ.length; i++) {
     const z = avenueZ[i] + (i % 2 ? -8 : 6);
     const coords = [];
-    for (let x = -1320; x <= 1320; x += 34) coords.push(new THREE.Vector3(x, 0, z + Math.sin(x / 170) * 4));
+    for (let x = -2220; x <= 2220; x += 34) coords.push(new THREE.Vector3(x, 0, z + Math.sin(x / 170) * 4));
     addStreet(coords, i === 3 ? 16 : (i % 3 === 0 ? 12 : 8), i === 3 ? 'primary' : 'secondary');
   }
 
   // Small connected side streets make the blocks feel like a real district.
-  for (let x = -990; x <= 990; x += 90) {
-    for (let z = -990; z <= 990; z += 90) {
+  for (let x = -1890; x <= 1890; x += 90) {
+    for (let z = -1890; z <= 1890; z += 90) {
       if (Math.abs(x % 180) < 4 || Math.abs(z % 180) < 4) continue;
       const a = new THREE.Vector3(x, 0, z - 38);
       const b = new THREE.Vector3(x + 7, 0, z + 38);
@@ -247,7 +251,7 @@ function buildBuiltInTokyoMap(THREE, scene, reason) {
   // Landmark and a continuous avenue route that always has a valid spawn.
   addTokyoTower(THREE, group);
   const routePoints = [];
-  for (let x = -1280; x <= 1280; x += 38) {
+  for (let x = -2180; x <= 2180; x += 38) {
     routePoints.push(new THREE.Vector3(x, 0, 72 + Math.sin(x / 170) * 4));
   }
   const route = routePoints;
