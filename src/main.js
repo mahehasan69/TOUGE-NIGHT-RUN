@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import './style.css';
 import { loadTokyoMap } from './tokyo.js';
+import { addRealTokyoBuildings } from './real-assets.js';
 window.addEventListener('error',e=>{console.error('GAME RUNTIME ERROR',e.error||e.message);let box=document.querySelector('#runtimeError');if(!box){box=document.createElement('div');box.id='runtimeError';document.body.appendChild(box);}box.textContent='GAME ERROR: '+(e.message||'Unknown runtime error');box.style.cssText='position:fixed;z-index:99;left:12px;right:12px;bottom:12px;padding:14px;background:#4a1018;color:white;font:13px monospace;border:1px solid #ff6878';});
 window.addEventListener('unhandledrejection',e=>{console.error('GAME PROMISE ERROR',e.reason);let box=document.querySelector('#runtimeError');if(!box){box=document.createElement('div');box.id='runtimeError';document.body.appendChild(box);}box.textContent='GAME ERROR: '+(e.reason?.message||String(e.reason));box.style.cssText='position:fixed;z-index:99;left:12px;right:12px;bottom:12px;padding:14px;background:#4a1018;color:white;font:13px monospace;border:1px solid #ff6878';});
 
@@ -465,6 +466,7 @@ loadTokyoMap(THREE,scene).then(map=>{
   car.position.copy(state.pos);car.rotation.y=state.yaw;
   traffic.forEach((vehicle,i)=>{vehicle.t=.06+i*.07;});
   mapReady=true;startButton.disabled=false;startButton.innerHTML='START ENGINE <span>→</span>';
+  addRealTokyoBuildings(THREE, map).then(count=>{if(count)toast('REAL GLB BUILDINGS LOADED · '+count);}).catch(error=>console.warn('REAL BUILDING ASSETS UNAVAILABLE',error));
   document.querySelector('#modeLabel').textContent='TOKYO / MINATO';
   toast('TOKYO MAP READY · '+map.roadCount+' ROADS · '+map.buildingCount+' BUILDINGS');
 }).catch(error=>{
