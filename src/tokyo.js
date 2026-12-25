@@ -170,7 +170,7 @@ function buildBuiltInTokyoMap(THREE, scene, reason) {
   group.name = 'BUILT_IN_TOKYO_MINATO';
   const roadSegments = [];
   const roadMat = new THREE.MeshStandardMaterial({ color: 0x303943, roughness: .88, metalness: .04 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1900, 1900), new THREE.MeshStandardMaterial({ color: 0x202a2e, roughness: .96 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200), new THREE.MeshStandardMaterial({ color: 0x202a2e, roughness: .96 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -.18;
   ground.receiveShadow = true;
@@ -185,24 +185,24 @@ function buildBuiltInTokyoMap(THREE, scene, reason) {
 
   // A deterministic, always-available Minato-inspired street grid.
   // Main avenues are wider; local streets form connected city blocks.
-  const avenueX = [-540, -360, -180, 0, 180, 360, 540];
-  const avenueZ = [-540, -360, -180, 0, 180, 360, 540];
+  const avenueX = [-1080, -900, -720, -540, -360, -180, 0, 180, 360, 540, 720, 900, 1080];
+  const avenueZ = [-1080, -900, -720, -540, -360, -180, 0, 180, 360, 540, 720, 900, 1080];
   for (let i = 0; i < avenueX.length; i++) {
     const x = avenueX[i] + (i % 2 ? 9 : -7);
     const coords = [];
-    for (let z = -680; z <= 680; z += 34) coords.push(new THREE.Vector3(x + Math.sin(z / 145) * 5, 0, z));
+    for (let z = -1320; z <= 1320; z += 34) coords.push(new THREE.Vector3(x + Math.sin(z / 145) * 5, 0, z));
     addStreet(coords, i === 3 ? 17 : (i % 3 === 0 ? 13 : 9), i === 3 ? 'primary' : 'secondary');
   }
   for (let i = 0; i < avenueZ.length; i++) {
     const z = avenueZ[i] + (i % 2 ? -8 : 6);
     const coords = [];
-    for (let x = -680; x <= 680; x += 34) coords.push(new THREE.Vector3(x, 0, z + Math.sin(x / 170) * 4));
+    for (let x = -1320; x <= 1320; x += 34) coords.push(new THREE.Vector3(x, 0, z + Math.sin(x / 170) * 4));
     addStreet(coords, i === 3 ? 16 : (i % 3 === 0 ? 12 : 8), i === 3 ? 'primary' : 'secondary');
   }
 
   // Small connected side streets make the blocks feel like a real district.
-  for (let x = -450; x <= 450; x += 90) {
-    for (let z = -450; z <= 450; z += 90) {
+  for (let x = -990; x <= 990; x += 90) {
+    for (let z = -990; z <= 990; z += 90) {
       if (Math.abs(x % 180) < 4 || Math.abs(z % 180) < 4) continue;
       const a = new THREE.Vector3(x, 0, z - 38);
       const b = new THREE.Vector3(x + 7, 0, z + 38);
@@ -215,15 +215,16 @@ function buildBuiltInTokyoMap(THREE, scene, reason) {
   const windowMat = new THREE.MeshStandardMaterial({ color: 0x9eb7c7, emissive: 0x263f50, emissiveIntensity: .55, roughness: .32, metalness: .22 });
   const litWindow = new THREE.MeshBasicMaterial({ color: 0xffc879 });
   let buildingCount = 0;
-  for (let bx = -450; bx <= 450; bx += 180) {
-    for (let bz = -450; bz <= 450; bz += 180) {
+  for (let bx = -990; bx <= 990; bx += 180) {
+    for (let bz = -990; bz <= 990; bz += 180) {
       for (let n = 0; n < 4; n++) {
-        const x = bx + (n % 2 ? 43 : -43) + (Math.random() - .5) * 24;
-        const z = bz + (n < 2 ? -48 : 48) + (Math.random() - .5) * 24;
+        const seed = Math.abs(Math.sin((bx + 1200) * 12.9898 + (bz + 1200) * 78.233 + n * 37.719) * 43758.5453) % 1;
+        const x = bx + (n % 2 ? 43 : -43) + (seed - .5) * 12;
+        const z = bz + (n < 2 ? -48 : 48) + ((seed * 7.13 % 1) - .5) * 12;
         if (Math.abs(z - 72) < 25 && Math.abs(x) < 560) continue;
-        const w = 22 + Math.random() * 25;
-        const d = 22 + Math.random() * 28;
-        const h = 12 + Math.random() * 70;
+        const w = 25 + seed * 13;
+        const d = 25 + (seed * 3.7 % 1) * 14;
+        const h = 15 + (seed * 5.3 % 1) * 54;
         const building = new THREE.Group();
         building.position.set(x, 0, z);
         const shell = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: facade[buildingCount % facade.length], map: facadeTextures[buildingCount % facadeTextures.length], roughness: .78, metalness: .12 }));
@@ -246,7 +247,7 @@ function buildBuiltInTokyoMap(THREE, scene, reason) {
   // Landmark and a continuous avenue route that always has a valid spawn.
   addTokyoTower(THREE, group);
   const routePoints = [];
-  for (let x = -610; x <= 610; x += 38) {
+  for (let x = -1280; x <= 1280; x += 38) {
     routePoints.push(new THREE.Vector3(x, 0, 72 + Math.sin(x / 170) * 4));
   }
   const route = routePoints;
