@@ -47,8 +47,8 @@ export function addPlateauCity(THREE, camera, renderer, scene, onFirstTile = () 
 
     tiles.setCamera(camera);
     tiles.setResolutionFromRenderer(camera, renderer);
-    tiles.errorTarget = 12;
-    tiles.lruCache.maxSize = 72;
+    tiles.errorTarget = 18;
+    tiles.lruCache.maxSize = 64;
     tiles.lruCache.minSize = 24;
     tiles.fetchOptions = { mode: 'cors' };
 
@@ -59,6 +59,10 @@ export function addPlateauCity(THREE, camera, renderer, scene, onFirstTile = () 
         onFirstTile();
       }
     });
+    const credit = document.createElement('div');
+    credit.textContent = '3D CITY DATA © PROJECT PLATEAU / MLIT JAPAN';
+    credit.style.cssText = 'position:fixed;left:14px;bottom:34px;z-index:4;padding:5px 8px;background:#071019cc;color:#d4e1e8;border:1px solid #ffffff22;font:8px monospace;letter-spacing:.8px;pointer-events:none';
+    document.body.appendChild(credit);
     tiles.addEventListener('load-error', event => {
       console.warn('PLATEAU tile load error', event);
     });
