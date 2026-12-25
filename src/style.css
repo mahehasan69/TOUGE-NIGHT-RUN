@@ -31,3 +31,14 @@ body:has(.studio-panel:not(.hidden)) canvas{cursor:grab}body:has(.studio-panel:n
 .mode{backdrop-filter:blur(9px);box-shadow:inset 0 1px 0 rgba(255,255,255,.045)}
 .mode.active{box-shadow:inset 3px 0 0 #42dfff,0 0 28px rgba(35,194,255,.12)}
 .start-btn{box-shadow:0 8px 34px rgba(66,223,255,.2);text-shadow:0 1px 0 rgba(255,255,255,.24)}
+
+
+/* Mobile controls: prevent Android's native long-press text selection/copy popup on buttons. */
+button,[role="button"],.icon-btn,.mode,.start-btn,.secondary-btn,.mobile-controls button,.studio-panel button{
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+}
+button{ -webkit-user-drag:none; }
