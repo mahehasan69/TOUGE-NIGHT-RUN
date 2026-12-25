@@ -135,8 +135,113 @@ function addTokyoTower(THREE, group) {
   const label = document.createElement('div'); label.textContent = 'TOKYO TOWER · MINATO'; label.style.cssText = 'position:fixed;left:14px;top:76px;z-index:4;padding:7px 10px;background:#08131dcc;border:1px solid #ff684b66;color:#ff9b79;font:10px monospace;letter-spacing:1.4px;pointer-events:none'; document.body.appendChild(label);
 }
 
+
+function buildBuiltInTokyoMap(THREE, scene, reason) {
+  const group = new THREE.Group();
+  group.name = 'BUILT_IN_TOKYO_MINATO';
+  const roadSegments = [];
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0x303943, roughness: .88, metalness: .04 });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1900, 1900), new THREE.MeshStandardMaterial({ color: 0x202a2e, roughness: .96 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -.18;
+  ground.receiveShadow = true;
+  group.add(ground);
+
+  const addStreet = (coords, width, kind = 'residential') => {
+    addRoad(THREE, group, coords, width, kind);
+    for (let i = 0; i < coords.length - 1; i++) {
+      roadSegments.push({ a: coords[i], b: coords[i + 1], halfWidth: width / 2, kind });
+    }
+  };
+
+  // A deterministic, always-available Minato-inspired street grid.
+  // Main avenues are wider; local streets form connected city blocks.
+  const avenueX = [-540, -360, -180, 0, 180, 360, 540];
+  const avenueZ = [-540, -360, -180, 0, 180, 360, 540];
+  for (let i = 0; i < avenueX.length; i++) {
+    const x = avenueX[i] + (i % 2 ? 9 : -7);
+    const coords = [];
+    for (let z = -680; z <= 680; z += 34) coords.push(new THREE.Vector3(x + Math.sin(z / 145) * 5, 0, z));
+    addStreet(coords, i === 3 ? 17 : (i % 3 === 0 ? 13 : 9), i === 3 ? 'primary' : 'secondary');
+  }
+  for (let i = 0; i < avenueZ.length; i++) {
+    const z = avenueZ[i] + (i % 2 ? -8 : 6);
+    const coords = [];
+    for (let x = -680; x <= 680; x += 34) coords.push(new THREE.Vector3(x, 0, z + Math.sin(x / 170) * 4));
+    addStreet(coords, i === 3 ? 16 : (i % 3 === 0 ? 12 : 8), i === 3 ? 'primary' : 'secondary');
+  }
+
+  // Small connected side streets make the blocks feel like a real district.
+  for (let x = -450; x <= 450; x += 90) {
+    for (let z = -450; z <= 450; z += 90) {
+      if (Math.abs(x % 180) < 4 || Math.abs(z % 180) < 4) continue;
+      const a = new THREE.Vector3(x, 0, z - 38);
+      const b = new THREE.Vector3(x + 7, 0, z + 38);
+      addStreet([a, b], 5.5, 'residential');
+    }
+  }
+
+  const facade = [0x414b56,0x59616a,0x4b555e,0x66645f,0x343f4b,0x77736b,0x46515a];
+  const windowMat = new THREE.MeshStandardMaterial({ color: 0x9eb7c7, emissive: 0x263f50, emissiveIntensity: .55, roughness: .32, metalness: .22 });
+  const litWindow = new THREE.MeshBasicMaterial({ color: 0xffc879 });
+  let buildingCount = 0;
+  for (let bx = -450; bx <= 450; bx += 180) {
+    for (let bz = -450; bz <= 450; bz += 180) {
+      for (let n = 0; n < 4; n++) {
+        const x = bx + (n % 2 ? 43 : -43) + (Math.random() - .5) * 24;
+        const z = bz + (n < 2 ? -48 : 48) + (Math.random() - .5) * 24;
+        if (Math.abs(z - 72) < 25 && Math.abs(x) < 560) continue;
+        const w = 22 + Math.random() * 25;
+        const d = 22 + Math.random() * 28;
+        const h = 12 + Math.random() * 70;
+        const building = new THREE.Group();
+        building.position.set(x, 0, z);
+        const shell = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: facade[buildingCount % facade.length], roughness: .78, metalness: .16 }));
+        shell.position.y = h / 2;
+        shell.castShadow = true; shell.receiveShadow = true; building.add(shell);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(w * .72, 1.5, d * .72), roadMat);
+        roof.position.set(w * .06, h + .75, 0); building.add(roof);
+        const band = new THREE.Mesh(new THREE.BoxGeometry(w * .86, .45, .12), windowMat);
+        band.position.set(0, Math.min(h - 2, 3.5), d / 2 + .07); building.add(band);
+        if (h > 32) {
+          const sign = new THREE.Mesh(new THREE.BoxGeometry(w * .58, 1.2, .18), litWindow);
+          sign.position.set(0, 5.5, d / 2 + .12); building.add(sign);
+        }
+        group.add(building);
+        buildingCount++;
+      }
+    }
+  }
+
+  // Landmark and a continuous avenue route that always has a valid spawn.
+  addTokyoTower(THREE, group);
+  const routePoints = [];
+  for (let x = -610; x <= 610; x += 38) {
+    routePoints.push(new THREE.Vector3(x, 0, 72 + Math.sin(x / 170) * 4));
+  }
+  const route = routePoints;
+  const routeHalfWidth = 8.5;
+  for (let i = 0; i < route.length - 1; i++) {
+    roadSegments.push({ a: route[i], b: route[i + 1], halfWidth: routeHalfWidth, kind: 'primary' });
+  }
+  addStreet(route, 17, 'primary');
+
+  scene.add(group);
+  const attribution = document.createElement('div');
+  attribution.textContent = 'BUILT-IN TOKYO DISTRICT · MINATO-INSPIRED MAP';
+  attribution.style.cssText = 'position:fixed;left:14px;bottom:14px;z-index:4;padding:6px 9px;background:#071019cc;color:#c4d0d8;border:1px solid #ffffff22;font:8px monospace;letter-spacing:1px;pointer-events:none';
+  document.body.appendChild(attribution);
+  console.warn('Using built-in Tokyo map. Live OSM unavailable:', reason);
+  return { routePoints, roadSegments, roadCount: roadSegments.length, buildingCount, group, fallback: true };
+}
+
 export async function loadTokyoMap(THREE, scene) {
-  const data = await fetchOSM();
+  let data;
+  try {
+    data = await fetchOSM();
+  } catch (error) {
+    return buildBuiltInTokyoMap(THREE, scene, error?.message || String(error));
+  }
   const nodes = new Map();
   for (const el of data.elements) if (el.type === 'node') nodes.set(el.id, project(el.lat, el.lon));
   const roads = data.elements.filter(el => el.type === 'way' && el.tags?.highway && el.nodes?.length > 1);
